@@ -3,6 +3,7 @@ import datetime
 from ffun.core.utils import zero_timestamp
 from ffun.domain.entities import AbsoluteUrl, FeedUrl, ResourceUrl
 from ffun.domain.urls import url_to_uid
+from ffun.extractors import errors
 from ffun.parsers.entities import EntryInfo, FeedInfo
 
 
@@ -33,7 +34,7 @@ class EntryBuilder:
         if self._published_at is not None:
             return
         if published_at.utcoffset() is None:
-            raise ValueError("Entry publication time must include a timezone")
+            raise errors.InvalidEntryPublicationTime(message="Entry publication time must include a timezone")
         self._published_at = published_at
 
     def build(self) -> EntryInfo | None:

@@ -1,10 +1,11 @@
 import datetime
 from abc import ABC, abstractmethod
 from collections import deque
-from collections.abc import Iterable
+from collections.abc import Iterable, Sequence
 from copy import deepcopy
 from typing import ClassVar
 
+from ffun.core import logging
 from ffun.core.entities import BaseEntity
 from ffun.domain.entities import AbsoluteUrl, ResourceUrl, UnknownUrl
 from ffun.domain.urls import adjust_external_url, normalize_classic_unknown_url, to_resource_url
@@ -15,14 +16,19 @@ from ffun.extractors.entities import (
     EntryBodyPiece,
     EntryPublishedAtPiece,
     EntryTitlePiece,
+    ExtractionTag,
     FeedDescriptionPiece,
     FeedSiteUrlPiece,
     FeedTitlePiece,
     HtmlPiece,
+    LoadBudget,
+    PieceLimit,
     UrlPiece,
 )
 from ffun.loader import domain as loader
 from ffun.parsers.entities import FeedInfo
+
+logger = logging.get_module_logger()
 
 # Public builder types for custom extraction rules.
 EntryBuilder = builder.EntryBuilder
@@ -30,38 +36,41 @@ FeedBuilder = builder.FeedBuilder
 
 
 class ExtractionRule(BaseEntity, ABC):
-    """Match a data piece by type and by the presence of every required tag."""
+    """An executable extraction step that selects pieces by type and required tags."""
 
     input_type: ClassVar[type[DataPiece] | tuple[type[DataPiece], ...]] = DataPiece
-    required_tags: frozenset[str] = frozenset()
+    required_tags: frozenset[ExtractionTag] = frozenset()
 
     def matches(self, piece: DataPiece) -> bool:
         return isinstance(piece, self.input_type) and self.required_tags <= piece.tags
 
     @abstractmethod
     async def apply(self, piece: DataPiece, feed: FeedBuilder) -> Iterable[DataPiece]:
-        """Process a matching piece and return any derived pieces for the queue.
+        """Process a piece accepted by `matches()` and return any derived pieces for the queue.
 
         Derived pieces inherit the input's load budget unless the rule loads a URL.
         """
 
 
 class _TransformRule(ExtractionRule):
-    output_tags: frozenset[str]
+    output_tags: frozenset[ExtractionTag]
 
 
 class Extractor:
-    """Process the queue up to a per-extraction piece limit."""
+    """Process the queue up to a per-extraction piece limit.
+
+    The extractor uses rules and initial pieces in the supplied order.
+    """
 
     __slots__ = ("rules", "max_pieces")
 
-    def __init__(self, rules: Iterable[ExtractionRule], *, max_pieces: int = 10_000) -> None:
+    def __init__(self, rules: Sequence[ExtractionRule], *, max_pieces: PieceLimit = PieceLimit(10_000)) -> None:
         if max_pieces < 1:
             raise errors.InvalidPieceLimit(limit=max_pieces)
         self.rules = tuple(rules)
         self.max_pieces = max_pieces
 
-    async def extract(self, feed_url: ResourceUrl, initial_pieces: Iterable[DataPiece]) -> FeedInfo:
+    async def extract(self, feed_url: ResourceUrl, initial_pieces: Sequence[DataPiece]) -> FeedInfo:
         feed = FeedBuilder(feed_url)
         pending = deque(initial_pieces)
 
@@ -97,7 +106,7 @@ class LoadUrl(_TransformRule):
         return (
             ContentPiece(
                 tags=self.output_tags,
-                remaining_loads=piece.remaining_loads - 1,
+                remaining_loads=LoadBudget(piece.remaining_loads - 1),
                 url=url,
                 content=response.content,
                 encoding=response.charset_encoding,
@@ -262,6 +271,7 @@ class ExtractEntryPublishedAt(_EntryFieldRule):
         try:
             timestamp = datetime.datetime.fromisoformat(value)
         except ValueError:
+            logger.warning("invalid_entry_publication_time", entry_url=url, published_at=value)
             return None
 
         if timestamp.tzinfo is None:
@@ -296,5 +306,5 @@ class AddToFeed(ExtractionRule):
             case EntryPublishedAtPiece():
                 feed.get_or_create(piece.url).add_published_at(piece.published_at)
             case _:
-                raise AssertionError("AddToFeed received an unsupported data piece")
+                raise errors.UnsupportedDataPiece(rule=type(self).__name__, piece_type=type(piece).__name__)
         return ()

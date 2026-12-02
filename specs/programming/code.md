@@ -100,7 +100,8 @@ Runtime validation remains appropriate at untyped or external boundaries, includ
 
 Code that parses external input SHOULD validate it during parsing, before constructing typed application values.
 
-Code MUST still validate semantic constraints that are not guaranteed by the contracts of the declared types.
+The callee SHOULD NOT perform runtime validation of semantic constraints that the interface contract requires the caller to guarantee.
+The callee MUST validate the remaining semantic constraints.
 Such constraints include the following.
 
 - non-empty identifiers.

@@ -2,7 +2,7 @@
 
 ## Goal of the document
 
-This document describes how the Feeds Fun backend represents fatal errors and warnings and passes those values to API, CLI, and worker boundaries.
+This document describes how a Python backend represents fatal errors and warnings and passes those values to API, CLI, and worker boundaries.
 
 ## Scope
 
@@ -20,18 +20,24 @@ The following topics are out of scope:
 ## Dictionary
 
 - `fatal error` - a problem that prevents the requested backend operation from completing successfully.
+- `project-specific exception` - an exception whose type is the project's root exception class or a subclass of it.
 - `non-fatal problem` - a problem discovered while processing a backend operation that does not prevent the operation from producing useful output or continuing later.
 - `error code` - a stable machine-readable identifier for a fatal error when the error is rendered across an external boundary.
-- `exception boundary` - a Python module boundary where expected low-level exceptions are converted into Feeds Fun exceptions, API errors, feed error states, or log records.
+- `exception boundary` - a Python module boundary that translates exceptions into outcomes defined by the operation's error contract.
 - `stored-state integrity failure` - an unexpected failure to validate or reconstruct persisted application state according to its owning domain model.
 
 The [Errors role specification](roles/errors.md) defines module root errors and the exception hierarchy.
 
 ## General principles
 
-Expected fatal errors MUST be represented with Feeds Fun project-specific exceptions before they cross backend module boundaries.
+Production code MUST use a project-specific exception whenever it creates an exception to signal a failure, except as permitted below for documented dependency protocols.
+This requirement applies within a backend module and across module boundaries.
 
-Unexpected programming, infrastructure, storage, provider, or environment failures MAY propagate as their original exceptions until the developer explicitly defines handling for them.
+When a dependency's documented protocol requires an exception to signal an outcome, code MAY raise an exception of a type that the dependency specifies and handles at that boundary.
+The type MAY be outside the project's exception hierarchy.
+
+Unexpected exceptions originating in the standard library, a third-party library, or the Python runtime MAY propagate unchanged until the developer explicitly requests handling for that class of failure.
+Re-raising an exception received from one of those sources follows the same rule.
 
 Non-fatal problems SHOULD be represented as warning log records, persisted error states, or explicit result values instead of exceptions when processing can continue and produce useful output.
 
@@ -77,19 +83,21 @@ It can also be a source-specific feed error state for a malformed feed source re
 Code MUST catch an exception only when the catching boundary has defined recovery, translation, or context-enrichment behavior for that condition.
 Merely recognizing an exception type is not sufficient reason to catch it.
 
-An exception is expected only when its occurrence is part of the called operation's documented contract and the caller has a defined response.
-Exceptions caused by violated internal invariants, invalid persisted state, programming defects, or unexpected infrastructure failures are not expected merely because they use a project-specific exception class.
+If the caller's contract defines recovery for a dependency failure, the caller MUST attempt that recovery.
 
-Code that calls external systems MUST convert expected low-level failures into Feeds Fun errors, API errors, warning log records, or persisted error states at the boundary where useful domain context is still available.
+If the caller's contract defines translation for a dependency failure, the caller MUST convert the failure at the boundary with the relevant domain context.
+The caller MUST use the project-specific exception, API error, warning log record, or persisted error state specified by its contract for that translation.
 
-A low-level failure is expected when one of the following is true:
+A backend caller MAY let a project-specific exception propagate unchanged when its contract defines neither recovery nor translation for that failure.
 
-- the module business logic explicitly anticipates the condition.
-- the third-party service contract defines the condition as a normal outcome.
-- the condition is a known recurring operational case that the developer has decided to handle.
-- the caller can make a useful domain decision from a module-specific error or state.
+A caller can specify how to recover from or translate failures such as the following.
 
-External systems include:
+- failures the module expects when applying its business rules.
+- failures the dependency documents as possible during normal use.
+- failures known to recur in practice.
+- failures a module can report using its own exception or state so its callers can decide how to proceed.
+
+Examples of dependency calls include the following.
 
 - filesystem operations.
 - TOML parsing.
@@ -101,29 +109,25 @@ External systems include:
 
 Code SHOULD NOT catch broad low-level exception classes only to satisfy a conversion rule at a Python module boundary.
 
-Unexpected low-level failures MAY propagate unchanged until the developer explicitly requests handling for that class of failure.
-
 Filesystem, parser, and validation failures encountered while loading application configuration MAY propagate as their original exceptions when configuration loading fails and the original diagnostic is intended for the operator.
 This allowance MUST NOT be used for user-provided, provider-provided, or other runtime domain-operation input.
 
 An external boundary MAY catch an exception to report it and translate it into the boundary's standard failure behavior.
-This translation does not change whether the exception is expected or unexpected.
+Translation MUST leave the operation failed when the operation defines no recovery for the failure.
 
-Translation of an unexpected exception MUST leave the operation failed and MUST NOT recover with a successful, empty, or fallback result.
-
-Code that handles expected user, provider, source, storage, or environment failures MUST convert them into Feeds Fun-specific errors or states.
+A backend module MUST use a project-specific exception or a defined result state to report a handled failure to another backend module.
 
 Invalid external input MUST be reported through the error architecture instead of by returning partially valid entities.
 
-For PostgreSQL operations, code SHOULD catch and convert specific database exceptions only when the exception represents an expected business or consistency condition.
+For PostgreSQL operations, the caller SHOULD translate specific database exceptions only when its contract specifies translation for the business or consistency condition they represent.
 Code MAY convert a `ForeignKeyViolation` to an operation-specific stale-reference, concurrency, or integrity error when the operation is designed to race with deletion or accepts externally supplied entity ids.
 
 Code SHOULD NOT wrap unexpected PostgreSQL infrastructure failures such as connection errors, pool failures, timeouts, SQL syntax errors, or unexpected constraint violations unless the developer explicitly approves that handling.
 
 A failure to validate or reconstruct persisted application state according to its owning domain model MUST be treated as an unexpected stored-state integrity failure.
 
-For HTTP, feed-source, LLM provider, and other third-party service calls, code MUST convert expected service outcomes into module-specific errors or persisted states when those outcomes are part of normal operation.
-The following examples can meet that condition.
+For HTTP, feed-source, LLM provider, and other third-party service calls, the caller MUST use a module-specific exception or a persisted error state when it translates a service failure.
+Examples of service failures include the following.
 
 - unavailable feed sources.
 - malformed feed responses.
@@ -146,7 +150,7 @@ The mapping MAY map specific module root error classes to specific response or e
 
 The mapping MAY map specific concrete error classes to specific response or exit categories when a module root is too broad.
 
-The mapping MUST define a default failure category for project exceptions that are not explicitly mapped.
+The mapping MUST define a default failure category for project-specific exceptions that are not explicitly mapped.
 
 The API and CLI SHOULD choose the most specific category that matches the failure.
 
@@ -154,20 +158,20 @@ The API and CLI MUST NOT treat warning log records alone as fatal errors.
 
 ### API boundary
 
-The API boundary MUST map boundary-facing project errors to HTTP responses.
+The API boundary MUST map boundary-facing project-specific exceptions to HTTP responses.
 The API boundary MUST decide how to represent warnings in HTTP responses.
-Only the API boundary MAY assign HTTP status codes for Feeds Fun responses.
+Only the API boundary MAY assign HTTP status codes for the backend's outgoing responses.
 
 A project-specific exception class alone MUST NOT make an error boundary-facing.
 Global API infrastructure MAY render an unexpected stored-state integrity failure as a generic server-error response, but endpoint handlers MUST NOT assign it a stable application error code or present it as a condition the caller can correct.
 
 ### CLI boundary
 
-The CLI boundary MUST map fatal project errors to non-zero exit behavior.
+The CLI boundary MUST map fatal project-specific exceptions to non-zero exit behavior.
 The CLI boundary MUST handle stderr reporting for errors and warnings.
-Only the CLI boundary MAY assign exit codes to Feeds Fun commands.
+Only the CLI boundary MAY assign exit codes to the project's CLI commands.
 
 ### Worker boundary
 
-The worker boundary MUST map expected processing failures to logs, retries, or persisted processing states.
+When the worker's contract defines a response to a processing failure, the worker boundary MUST log the failure, retry processing, or persist a processing state as specified by that contract.
 The worker boundary MUST decide how to report errors and warnings through logs or persisted processing states.

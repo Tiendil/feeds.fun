@@ -477,8 +477,7 @@ def get_parent_url(url: AbsoluteUrl) -> AbsoluteUrl | None:
 def construct_resource_f_url(url: AbsoluteUrl) -> FUrl:
     """Build the parsed URL of the whole resource."""
     f_url = construct_f_url(url)
-    if f_url is None:
-        raise errors.UrlIsNotAbsolute(url=url)
+    assert f_url is not None, "AbsoluteUrl must always be parsable by furl"
 
     f_url.fragment = None
     return f_url

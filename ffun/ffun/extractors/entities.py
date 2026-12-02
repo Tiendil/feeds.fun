@@ -1,15 +1,21 @@
+from typing import NewType
+
 import pydantic
 
 from ffun.core.entities import BaseEntity
 from ffun.domain.entities import AbsoluteUrl
 from ffun.extractors.html import HtmlElement
 
+ExtractionTag = NewType("ExtractionTag", str)
+LoadBudget = NewType("LoadBudget", int)
+PieceLimit = NewType("PieceLimit", int)
+
 
 class DataPiece(BaseEntity):
     """Data routed by extraction tags with a budget for subsequent URL loads."""
 
-    tags: frozenset[str] = frozenset()
-    remaining_loads: pydantic.NonNegativeInt = 0
+    tags: frozenset[ExtractionTag] = frozenset()
+    remaining_loads: LoadBudget = pydantic.Field(default=LoadBudget(0), ge=0)
 
 
 class UrlPiece(DataPiece):

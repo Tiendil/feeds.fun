@@ -24,7 +24,7 @@ from ffun.extractors.domain import (
     ParseHtml,
     RemoveHtml,
 )
-from ffun.extractors.entities import UrlPiece
+from ffun.extractors.entities import ExtractionTag, LoadBudget, UrlPiece
 from ffun.library.operations import all_entries_iterator, count_total_entries
 from ffun.parsers.entities import FeedInfo
 
@@ -164,11 +164,11 @@ class _TiendilStage(enum.StrEnum):
 
 async def run_extract_tiendil() -> FeedInfo:
     url = AbsoluteUrl("https://tiendil.org/en")
-    index = frozenset({_TiendilStage.index_page})
-    listing = frozenset({_TiendilStage.listing})
-    article = frozenset({_TiendilStage.article})
-    clean_article = frozenset({_TiendilStage.clean_article})
-    feed = frozenset({_TiendilStage.feed})
+    index = frozenset({ExtractionTag(_TiendilStage.index_page)})
+    listing = frozenset({ExtractionTag(_TiendilStage.listing)})
+    article = frozenset({ExtractionTag(_TiendilStage.article)})
+    clean_article = frozenset({ExtractionTag(_TiendilStage.clean_article)})
+    feed = frozenset({ExtractionTag(_TiendilStage.feed)})
     article_xpath = "//article[@class='brigid-article']"
     canonical_url_xpath = "/html/head/link[@rel='canonical']/@href"
 
@@ -219,7 +219,9 @@ async def run_extract_tiendil() -> FeedInfo:
     )
 
     async with with_app():
-        return await extractor.extract(to_resource_url(url), [UrlPiece(url=url, tags=index, remaining_loads=2)])
+        return await extractor.extract(
+            to_resource_url(url), [UrlPiece(url=url, tags=index, remaining_loads=LoadBudget(2))]
+        )
 
 
 @cli_app.command()  # type: ignore

@@ -430,6 +430,14 @@ class TestStrToAbsoluteUrl:
         with pytest.raises(errors.UrlIsNotAbsolute):
             assert urls.str_to_absolute_url("example_com")
 
+    def test_raises_for_an_invalid_port(self) -> None:
+        url = "https://example.com:65536/articles"
+
+        with pytest.raises(errors.UrlIsNotAbsolute) as raised:
+            urls.str_to_absolute_url(url)
+
+        assert url in str(raised.value)
+
 
 class TestStrToResourceUrl:
 
@@ -674,22 +682,18 @@ class TestConstructResourceFUrl:
 
         assert str(urls.construct_resource_f_url(url)) == "https://example.com/articles"
 
-    @pytest.mark.parametrize("port", ["", ":80"])
-    def test_keeps_the_port_when_switching_schemes(self, port: str) -> None:
-        url = AbsoluteUrl(f"http://example.com{port}/articles")
-
-        resource = urls.construct_resource_f_url(url)
+    @pytest.mark.parametrize(
+        ("raw_url", "expected_url"),
+        [
+            ("http://example.com/articles", "https://example.com/articles"),
+            ("//example.com:80/articles", "https://example.com:80/articles"),
+        ],
+    )
+    def test_preserves_the_port_when_setting_the_scheme(self, raw_url: str, expected_url: str) -> None:
+        resource = urls.construct_resource_f_url(urls.str_to_absolute_url(raw_url))
         resource.scheme = "https"
 
-        assert str(resource) == f"https://example.com{port}/articles"
-
-    def test_raises_for_an_invalid_port(self) -> None:
-        url = AbsoluteUrl("https://example.com:65536/articles")
-
-        with pytest.raises(errors.UrlIsNotAbsolute) as raised:
-            urls.construct_resource_f_url(url)
-
-        assert url in str(raised.value)
+        assert str(resource) == expected_url
 
 
 class TestToResourceUrl:

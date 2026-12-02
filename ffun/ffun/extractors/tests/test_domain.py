@@ -7,6 +7,7 @@ from pytest_mock import MockerFixture
 from respx.models import Call
 from respx.router import MockRouter
 
+from ffun.core.tests.helpers import assert_logs_has_record, capture_logs
 from ffun.core.utils import now
 from ffun.domain.entities import AbsoluteUrl
 from ffun.domain.urls import str_to_resource_url, to_resource_url
@@ -39,66 +40,56 @@ from ffun.extractors.entities import (
     FeedSiteUrlPiece,
     FeedTitlePiece,
     HtmlPiece,
+    LoadBudget,
+    PieceLimit,
     UrlPiece,
 )
-from ffun.extractors.errors import InvalidLoadedUrl, InvalidPieceLimit, PieceLimitExceeded
+from ffun.extractors.errors import InvalidLoadedUrl, InvalidPieceLimit, PieceLimitExceeded, UnsupportedDataPiece
+from ffun.extractors.tests import make
 
 
 @pytest.fixture()
 def feed_builder() -> FeedBuilder:
-    return FeedBuilder(str_to_resource_url("https://news.example/digest/index.html"))
+    return make.feed_builder()
 
 
 @pytest.fixture()
 def article_piece() -> HtmlPiece:
-    url = AbsoluteUrl("https://news.example/digest/index.html")
-    markup = (
-        '<link rel="canonical" href="first">'
-        "<main><article><h1>First article</h1><p>Before <span>menu</span> after</p>"
-        '<time datetime="2024-02-29"></time></article><article><h1>Second article</h1></article></main>'
-    )
-    return HtmlPiece(
-        url=url,
-        base_url=AbsoluteUrl("https://news.example/stories/"),
-        tags=frozenset({"article"}),
-        remaining_loads=2,
-        element=html.parse_document(markup, url, encoding=None),
-    )
+    return make.article_piece()
 
 
 class TestExtractionRule:
     @pytest.fixture()
     def rule(self) -> ExtractionRule:
-        required_tags = frozenset({"page", "selected"})
-        return LoadUrl(required_tags=required_tags, output_tags=frozenset())
+        return make.load_url_rule()
 
     def test_matches__accepts_a_piece_with_additional_tags(self, rule: ExtractionRule) -> None:
-        piece = UrlPiece(url=AbsoluteUrl("https://news.example/"), tags=frozenset({"page", "selected", "extra"}))
+        piece = UrlPiece(url=AbsoluteUrl("https://news.example/"), tags=make.tags("page", "selected", "extra"))
 
         assert rule.matches(piece)
 
     def test_matches__rejects_a_piece_missing_a_required_tag(self, rule: ExtractionRule) -> None:
-        piece = UrlPiece(url=AbsoluteUrl("https://news.example/"), tags=frozenset({"page"}))
+        piece = UrlPiece(url=AbsoluteUrl("https://news.example/"), tags=make.tags("page"))
 
         assert not rule.matches(piece)
 
     def test_matches__rejects_a_piece_of_a_different_type(self, rule: ExtractionRule) -> None:
         piece = ContentPiece(
-            url=AbsoluteUrl("https://news.example/"), content="<p>News</p>", tags=frozenset({"page", "selected"})
+            url=AbsoluteUrl("https://news.example/"), content="<p>News</p>", tags=make.tags("page", "selected")
         )
 
         assert not rule.matches(piece)
 
 
 class TestExtractor:
-    @pytest.mark.parametrize("max_pieces", [0, -1])
-    def test_init__rejects_a_nonpositive_piece_limit(self, max_pieces: int) -> None:
+    @pytest.mark.parametrize("max_pieces", [PieceLimit(0), PieceLimit(-1)])
+    def test_init__rejects_a_nonpositive_piece_limit(self, max_pieces: PieceLimit) -> None:
         with pytest.raises(InvalidPieceLimit):
             Extractor(rules=[], max_pieces=max_pieces)
 
     @pytest.mark.asyncio
     async def test_extract__allows_the_queue_to_end_at_the_piece_limit(self) -> None:
-        extractor = Extractor(rules=[AddToFeed()], max_pieces=1)
+        extractor = Extractor(rules=[AddToFeed()], max_pieces=PieceLimit(1))
 
         feed = await extractor.extract(
             str_to_resource_url("https://news.example/"), [FeedTitlePiece(title="City News")]
@@ -117,8 +108,8 @@ class TestExtractor:
     @pytest.mark.asyncio
     async def test_extract__applies_every_matching_rule(self) -> None:
         url = AbsoluteUrl("https://news.example/edition/index.html")
-        html_tags = frozenset({"parsed"})
-        metadata_tags = frozenset({"metadata"})
+        html_tags = make.tags("parsed")
+        metadata_tags = make.tags("metadata")
         extractor = Extractor(
             rules=[
                 ParseHtml(output_tags=html_tags),
@@ -158,8 +149,8 @@ class TestExtractor:
     @pytest.mark.asyncio
     async def test_extract__skips_a_rule_when_a_required_tag_is_missing(self) -> None:
         url = str_to_resource_url("https://news.example/articles")
-        rule = AddToFeed(required_tags=frozenset({"page", "selected"}))
-        piece = FeedTitlePiece(title="Unselected title", tags=frozenset({"page"}))
+        rule = AddToFeed(required_tags=make.tags("page", "selected"))
+        piece = FeedTitlePiece(title="Unselected title", tags=make.tags("page"))
 
         feed = await Extractor(rules=[rule]).extract(url, [piece])
 
@@ -185,8 +176,8 @@ class TestExtractor:
         index_url = AbsoluteUrl("https://news.example/edition/index.html")
         first_url = AbsoluteUrl("https://news.example/stories/first")
         published_at = now()
-        document_tags = frozenset({"document"})
-        entry_tags = frozenset({"entry"})
+        document_tags = make.tags("document")
+        entry_tags = make.tags("entry")
         entry_url_xpath = "//a[@rel='entry']/@href"
         extractor = Extractor(
             rules=[
@@ -230,17 +221,7 @@ class TestExtractor:
 
     @pytest.fixture()
     def linked_page_extractor(self) -> Extractor:
-        crawl_tags = frozenset({"crawl"})
-        entry_tags = frozenset({"entry"})
-        return Extractor(
-            rules=[
-                LoadUrl(required_tags=crawl_tags, output_tags=crawl_tags),
-                ParseHtml(required_tags=crawl_tags, output_tags=crawl_tags),
-                ExtractUrls(required_tags=crawl_tags, output_tags=crawl_tags, xpath="//a/@href"),
-                ExtractEntryTitle(required_tags=crawl_tags, output_tags=entry_tags, xpath="//article/h1"),
-                AddToFeed(required_tags=entry_tags),
-            ]
-        )
+        return make.linked_page_extractor()
 
     @pytest.mark.asyncio
     async def test_extract__resolves_a_link_against_the_redirected_page_base(
@@ -254,7 +235,7 @@ class TestExtractor:
             return_value=httpx.Response(200, text='<base href="stories/"><a href="first">First</a>')
         )
         respx_mock.get(story).mock(return_value=httpx.Response(200, text="<article><h1>First</h1></article>"))
-        piece = UrlPiece(url=seed, tags=frozenset({"crawl"}), remaining_loads=2)
+        piece = UrlPiece(url=seed, tags=make.tags("crawl"), remaining_loads=LoadBudget(2))
 
         feed = await linked_page_extractor.extract(to_resource_url(seed), [piece])
 
@@ -271,7 +252,7 @@ class TestExtractor:
         respx_mock.get(seed).mock(side_effect=[httpx.Response(200, text=index)])
         for story in (first_story, second_story):
             respx_mock.get(story).mock(return_value=httpx.Response(200, text=f'<a href="{seed}">Index</a>'))
-        piece = UrlPiece(url=seed, tags=frozenset({"crawl"}), remaining_loads=2)
+        piece = UrlPiece(url=seed, tags=make.tags("crawl"), remaining_loads=LoadBudget(2))
 
         await linked_page_extractor.extract(to_resource_url(seed), [piece])
 
@@ -290,7 +271,7 @@ class TestExtractor:
     @pytest.mark.asyncio
     async def test_extract__keeps_an_entry_url_fragment(self) -> None:
         index_url = AbsoluteUrl("https://news.example/index.html")
-        tags: frozenset[str] = frozenset()
+        tags = make.tags()
         extractor = Extractor(
             rules=[
                 ParseHtml(output_tags=tags),
@@ -313,10 +294,10 @@ class TestExtractor:
         respx_mock.get(url).mock(
             return_value=httpx.Response(200, headers={"Content-Type": "text/html"}, content=content)
         )
-        url_tags = frozenset({"url"})
-        content_tags = frozenset({"content"})
-        document_tags = frozenset({"document"})
-        metadata_tags = frozenset({"metadata"})
+        url_tags = make.tags("url")
+        content_tags = make.tags("content")
+        document_tags = make.tags("document")
+        metadata_tags = make.tags("metadata")
         extractor = Extractor(
             rules=[
                 LoadUrl(required_tags=url_tags, output_tags=content_tags),
@@ -326,16 +307,18 @@ class TestExtractor:
             ]
         )
 
-        feed = await extractor.extract(to_resource_url(url), [UrlPiece(url=url, tags=url_tags, remaining_loads=1)])
+        feed = await extractor.extract(
+            to_resource_url(url), [UrlPiece(url=url, tags=url_tags, remaining_loads=LoadBudget(1))]
+        )
 
         assert feed.title == title
 
     @pytest.mark.asyncio
     async def test_extract__enforces_the_piece_limit_when_fragment_rules_form_a_cycle(self) -> None:
         url = AbsoluteUrl("https://news.example/index.html")
-        document_tags = frozenset({"document"})
-        outer_tags = frozenset({"outer"})
-        inner_tags = frozenset({"inner"})
+        document_tags = make.tags("document")
+        outer_tags = make.tags("outer")
+        inner_tags = make.tags("inner")
         extractor = Extractor(
             rules=[
                 ParseHtml(output_tags=document_tags),
@@ -343,7 +326,7 @@ class TestExtractor:
                 ExtractHtml(required_tags=outer_tags, output_tags=inner_tags, xpath="./div"),
                 ExtractHtml(required_tags=inner_tags, output_tags=outer_tags, xpath="./div"),
             ],
-            max_pieces=4,
+            max_pieces=PieceLimit(4),
         )
         content = "<div>" * 6 + "Nested content" + "</div>" * 6
 
@@ -361,11 +344,11 @@ class TestExtractor:
               </article>
             </main>
         """
-        page_tags = frozenset({"page"})
-        document_tags = frozenset({"document"})
-        card_tags = frozenset({"card"})
-        clean_tags = frozenset({"clean"})
-        result_tags = frozenset({"result"})
+        page_tags = make.tags("page")
+        document_tags = make.tags("document")
+        card_tags = make.tags("card")
+        clean_tags = make.tags("clean")
+        result_tags = make.tags("result")
         entry_url_xpath = "./a/@href"
         extractor = Extractor(
             rules=[
@@ -392,11 +375,11 @@ class TestExtractor:
 
 class TestExtractFeedTitle:
     def test_transform__emits_the_title(self, article_piece: HtmlPiece) -> None:
-        tags = frozenset({"result"})
+        tags = make.tags("result")
         rule = ExtractFeedTitle(xpath="(//h1)[1]", output_tags=tags)
 
         assert list(rule.transform(article_piece)) == [
-            FeedTitlePiece(title="First article", tags=tags, remaining_loads=2)
+            FeedTitlePiece(title="First article", tags=tags, remaining_loads=LoadBudget(2))
         ]
 
     def test_transform__emits_no_piece_when_the_title_is_missing(self, article_piece: HtmlPiece) -> None:
@@ -407,11 +390,11 @@ class TestExtractFeedTitle:
 
 class TestExtractFeedDescription:
     def test_transform__emits_the_description(self, article_piece: HtmlPiece) -> None:
-        tags = frozenset({"result"})
+        tags = make.tags("result")
         rule = ExtractFeedDescription(xpath="normalize-space(//p)", output_tags=tags)
 
         assert list(rule.transform(article_piece)) == [
-            FeedDescriptionPiece(description="Before menu after", tags=tags, remaining_loads=2)
+            FeedDescriptionPiece(description="Before menu after", tags=tags, remaining_loads=LoadBudget(2))
         ]
 
     def test_transform__emits_no_piece_when_the_description_is_missing(self, article_piece: HtmlPiece) -> None:
@@ -422,13 +405,13 @@ class TestExtractFeedDescription:
 
 class TestExtractFeedSiteUrl:
     def test_transform__resolves_the_site_url_against_the_html_base(self, article_piece: HtmlPiece) -> None:
-        rule = ExtractFeedSiteUrl(output_tags=frozenset({"result"}), xpath="//link[@rel='canonical']/@href")
+        rule = ExtractFeedSiteUrl(output_tags=make.tags("result"), xpath="//link[@rel='canonical']/@href")
 
         assert list(rule.transform(article_piece)) == [
             FeedSiteUrlPiece(
                 site_url=AbsoluteUrl("https://news.example/stories/first"),
-                tags=frozenset({"result"}),
-                remaining_loads=2,
+                tags=make.tags("result"),
+                remaining_loads=LoadBudget(2),
             )
         ]
 
@@ -455,17 +438,17 @@ class TestLoadUrl:
                 200, content=content, headers={"Content-Type": "text/html; charset=windows-1252"}
             )
         )
-        rule = LoadUrl(output_tags=frozenset({"response"}))
+        rule = LoadUrl(output_tags=make.tags("response"))
 
-        pieces = list(await rule.apply(UrlPiece(url=url, remaining_loads=1), feed_builder))
+        pieces = list(await rule.apply(UrlPiece(url=url, remaining_loads=LoadBudget(1)), feed_builder))
 
         assert pieces == [
             ContentPiece(
                 url=AbsoluteUrl("https://news.example"),
                 content=content,
                 encoding="windows-1252",
-                tags=frozenset({"response"}),
-                remaining_loads=0,
+                tags=make.tags("response"),
+                remaining_loads=LoadBudget(0),
             )
         ]
 
@@ -473,7 +456,7 @@ class TestLoadUrl:
     async def test_apply__skips_loading_when_the_budget_is_exhausted(
         self, feed_builder: FeedBuilder, respx_mock: MockRouter
     ) -> None:
-        piece = UrlPiece(url=AbsoluteUrl("https://news.example/index.html"), remaining_loads=0)
+        piece = UrlPiece(url=AbsoluteUrl("https://news.example/index.html"), remaining_loads=LoadBudget(0))
 
         pieces = list(await LoadUrl(output_tags=frozenset()).apply(piece, feed_builder))
 
@@ -491,7 +474,7 @@ class TestLoadUrl:
         rule = LoadUrl(output_tags=frozenset())
 
         with pytest.raises(InvalidLoadedUrl) as raised:
-            await rule.apply(UrlPiece(url=url, remaining_loads=1), feed_builder)
+            await rule.apply(UrlPiece(url=url, remaining_loads=LoadBudget(1)), feed_builder)
 
         assert response_url in str(raised.value)
 
@@ -511,9 +494,9 @@ class TestParseHtml:
     ) -> None:
         url = AbsoluteUrl("https://news.example/digest/index.html")
         source = ContentPiece(
-            url=url, content=f"<head>{base_markup}<title>City News</title></head>", remaining_loads=2
+            url=url, content=f"<head>{base_markup}<title>City News</title></head>", remaining_loads=LoadBudget(2)
         )
-        rule = ParseHtml(output_tags=frozenset({"document"}))
+        rule = ParseHtml(output_tags=make.tags("document"))
 
         (piece,) = await rule.apply(source, feed_builder)
 
@@ -546,7 +529,7 @@ class TestHtmlRule:
         rule: _HtmlRule = ExtractFeedTitle(output_tags=frozenset(), xpath="(//h1)[1]")
 
         assert list(await rule.apply(article_piece, feed_builder)) == [
-            FeedTitlePiece(title="First article", remaining_loads=2)
+            FeedTitlePiece(title="First article", remaining_loads=LoadBudget(2))
         ]
 
 
@@ -558,7 +541,7 @@ class TestRemoveHtml:
     def test_transform__removes_matches_on_a_copy(
         self, article_piece: HtmlPiece, xpath: str, expected_text: str
     ) -> None:
-        rule = RemoveHtml(xpath=xpath, output_tags=frozenset({"clean"}))
+        rule = RemoveHtml(xpath=xpath, output_tags=make.tags("clean"))
 
         (piece,) = rule.transform(article_piece)
 
@@ -576,7 +559,7 @@ class TestRemoveHtml:
 
 class TestExtractHtml:
     def test_transform__emits_matching_elements_in_document_order(self, article_piece: HtmlPiece) -> None:
-        rule = ExtractHtml(xpath="//article", output_tags=frozenset({"fragment"}))
+        rule = ExtractHtml(xpath="//article", output_tags=make.tags("fragment"))
 
         first, second = rule.transform(article_piece)
 
@@ -605,11 +588,13 @@ class TestExtractHtml:
 
 class TestExtractUrls:
     def test_transform__resolves_a_relative_url_against_the_page_base(self, article_piece: HtmlPiece) -> None:
-        rule = ExtractUrls(xpath="'first'", output_tags=frozenset({"link"}))
+        rule = ExtractUrls(xpath="'first'", output_tags=make.tags("link"))
 
         assert list(rule.transform(article_piece)) == [
             UrlPiece(
-                url=AbsoluteUrl("https://news.example/stories/first"), tags=frozenset({"link"}), remaining_loads=2
+                url=AbsoluteUrl("https://news.example/stories/first"),
+                tags=make.tags("link"),
+                remaining_loads=LoadBudget(2),
             )
         ]
 
@@ -617,7 +602,7 @@ class TestExtractUrls:
         rule = ExtractUrls(xpath="'archive.com'", output_tags=frozenset())
 
         assert list(rule.transform(article_piece)) == [
-            UrlPiece(url=AbsoluteUrl("https://archive.com"), remaining_loads=2)
+            UrlPiece(url=AbsoluteUrl("https://archive.com"), remaining_loads=LoadBudget(2))
         ]
 
     def test_transform__deduplicates_fragment_variants(self, article_piece: HtmlPiece) -> None:
@@ -627,7 +612,7 @@ class TestExtractUrls:
         )
 
         assert list(rule.transform(article_piece)) == [
-            UrlPiece(url=AbsoluteUrl("https://news.example/first"), remaining_loads=2)
+            UrlPiece(url=AbsoluteUrl("https://news.example/first"), remaining_loads=LoadBudget(2))
         ]
 
     @pytest.mark.parametrize("xpath", ["'mailto:news@news.example'", "42", "''", "'  '"])
@@ -661,7 +646,9 @@ class TestEntryFieldRule:
 
         assert list(rule.transform(article_piece)) == [
             EntryTitlePiece(
-                url=AbsoluteUrl("https://news.example/stories/first"), title="First article", remaining_loads=2
+                url=AbsoluteUrl("https://news.example/stories/first"),
+                title="First article",
+                remaining_loads=LoadBudget(2),
             )
         ]
 
@@ -682,11 +669,11 @@ class TestEntryFieldRule:
 class TestExtractEntryTitle:
     def test_extract_field__returns_the_title_for_the_given_url(self, article_piece: HtmlPiece) -> None:
         url = AbsoluteUrl("https://news.example/stories/first")
-        tags = frozenset({"result"})
+        tags = make.tags("result")
         rule = ExtractEntryTitle(xpath="(//h1)[1]", output_tags=tags)
 
         assert rule.extract_field(article_piece, url) == EntryTitlePiece(
-            url=url, title="First article", tags=tags, remaining_loads=2
+            url=url, title="First article", tags=tags, remaining_loads=LoadBudget(2)
         )
 
     def test_extract_field__returns_none_when_the_title_is_missing(self, article_piece: HtmlPiece) -> None:
@@ -698,11 +685,11 @@ class TestExtractEntryTitle:
 class TestExtractEntryBody:
     def test_extract_field__returns_the_body_for_the_given_url(self, article_piece: HtmlPiece) -> None:
         url = AbsoluteUrl("https://news.example/stories/first")
-        tags = frozenset({"result"})
+        tags = make.tags("result")
         rule = ExtractEntryBody(xpath="//p", output_tags=tags)
 
         assert rule.extract_field(article_piece, url) == EntryBodyPiece(
-            url=url, body="<p>Before <span>menu</span> after</p>", tags=tags, remaining_loads=2
+            url=url, body="<p>Before <span>menu</span> after</p>", tags=tags, remaining_loads=LoadBudget(2)
         )
 
     @pytest.mark.parametrize("xpath", ["//aside", "normalize-space(//aside)"])
@@ -728,18 +715,37 @@ class TestExtractEntryPublishedAt:
 
     def test_extract_field__interprets_calendar_dates_at_midnight_utc(self, article_piece: HtmlPiece) -> None:
         url = AbsoluteUrl("https://news.example/stories/first")
-        tags = frozenset({"result"})
+        tags = make.tags("result")
         rule = ExtractEntryPublishedAt(xpath="//time/@datetime", output_tags=tags)
 
         assert rule.extract_field(article_piece, url) == EntryPublishedAtPiece(
-            url=url, published_at=datetime.datetime(2024, 2, 29, tzinfo=datetime.UTC), tags=tags, remaining_loads=2
+            url=url,
+            published_at=datetime.datetime(2024, 2, 29, tzinfo=datetime.UTC),
+            tags=tags,
+            remaining_loads=LoadBudget(2),
         )
 
-    @pytest.mark.parametrize("xpath", ["//meta[@name='missing']/@content", "'unknown'"])
-    def test_extract_field__returns_none_for_unusable_timestamps(self, article_piece: HtmlPiece, xpath: str) -> None:
-        rule = ExtractEntryPublishedAt(xpath=xpath, output_tags=frozenset())
+    def test_extract_field__skips_a_missing_timestamp_without_warning(self, article_piece: HtmlPiece) -> None:
+        rule = ExtractEntryPublishedAt(xpath="//meta[@name='missing']/@content", output_tags=frozenset())
 
-        assert rule.extract_field(article_piece, article_piece.url) is None
+        with capture_logs() as logs:
+            field = rule.extract_field(article_piece, article_piece.url)
+
+        assert field is None
+        assert logs == []
+
+    def test_extract_field__warns_and_skips_a_malformed_timestamp(self, article_piece: HtmlPiece) -> None:
+        url = AbsoluteUrl("https://news.example/stories/first")
+        rule = ExtractEntryPublishedAt(xpath="'unknown'", output_tags=frozenset())
+
+        with capture_logs() as logs:
+            field = rule.extract_field(article_piece, url)
+
+        assert field is None
+        assert len(logs) == 1
+        assert_logs_has_record(
+            logs, "invalid_entry_publication_time", log_level="warning", entry_url=url, published_at="unknown"
+        )
 
 
 class TestAddToFeed:
@@ -804,7 +810,12 @@ class TestAddToFeed:
 
     @pytest.mark.asyncio
     async def test_apply__rejects_an_unsupported_piece(self, feed_builder: FeedBuilder) -> None:
-        piece = UrlPiece(url=AbsoluteUrl("https://news.example/"))
+        piece = UrlPiece(url=str_to_resource_url("https://news.example/"))
 
-        with pytest.raises(AssertionError, match="AddToFeed received an unsupported data piece"):
+        with pytest.raises(UnsupportedDataPiece, match="piece_type=UrlPiece"):
             await AddToFeed().apply(piece, feed_builder)
+
+    def test_matches__rejects_an_unsupported_piece(self) -> None:
+        piece = UrlPiece(url=str_to_resource_url("https://news.example/"))
+
+        assert not AddToFeed().matches(piece)

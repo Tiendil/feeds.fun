@@ -6,6 +6,7 @@ from ffun.core.utils import now, zero_timestamp
 from ffun.domain.entities import AbsoluteUrl, FeedUrl
 from ffun.domain.urls import str_to_resource_url, url_to_uid
 from ffun.extractors.domain import EntryBuilder, FeedBuilder
+from ffun.extractors.errors import InvalidEntryPublicationTime
 from ffun.parsers.entities import EntryInfo, FeedInfo
 
 _FEED_URL = str_to_resource_url("https://news.example/articles")
@@ -56,7 +57,7 @@ class TestEntryBuilder:
     def test_add_published_at__rejects_a_naive_datetime(self, entry_builder: EntryBuilder) -> None:
         naive_date = now().replace(tzinfo=None)
 
-        with pytest.raises(ValueError, match="must include a timezone"):
+        with pytest.raises(InvalidEntryPublicationTime, match="must include a timezone"):
             entry_builder.add_published_at(naive_date)
 
         assert entry_builder.published_at is None

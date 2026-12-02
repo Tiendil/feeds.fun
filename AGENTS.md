@@ -235,7 +235,7 @@ You MUST NOT perform the following operations without explicit instructions to d
 This index lists the available specifications and their goals.
 
 - `specs/backend/db.md` — the Feeds Fun backend architecture for PostgreSQL-backed persistence.
-- `specs/backend/errors.md` — how the Feeds Fun backend represents fatal errors and warnings and passes those values to API, CLI, and worker boundaries.
+- `specs/backend/errors.md` — how a Python backend represents fatal errors and warnings and passes those values to API, CLI, and worker boundaries.
 - `specs/backend/modules/audit.md` — the responsibility and observable audit behavior of the `ffun.audit` backend module.
 - `specs/backend/modules/benefits.md` — the responsibility and observable benefit-application behavior of the `ffun.benefits` backend module.
 - `specs/backend/modules/core.md` — requirements for the shared entity base in the `ffun.core` backend module.
@@ -773,7 +773,8 @@ Runtime validation remains appropriate at untyped or external boundaries, includ
 
 Code that parses external input SHOULD validate it during parsing, before constructing typed application values.
 
-Code MUST still validate semantic constraints that are not guaranteed by the contracts of the declared types.
+The callee SHOULD NOT perform runtime validation of semantic constraints that the interface contract requires the caller to guarantee.
+The callee MUST validate the remaining semantic constraints.
 Such constraints include the following.
 
 - non-empty identifiers.

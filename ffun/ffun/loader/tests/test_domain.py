@@ -15,8 +15,9 @@ from ffun.core.tests.helpers import (
     assert_logs_has_no_business_event,
     assert_logs_has_record,
 )
+from ffun.core.tests.helpers import capture_logs as capture_context_logs
 from ffun.dispatcher.entities import EntryToProcess
-from ffun.domain.entities import AbsoluteUrl, EntryId, UserId
+from ffun.domain.entities import EntryId, UserId
 from ffun.domain.urls import str_to_absolute_url, url_to_uid
 from ffun.feeds import domain as f_domain
 from ffun.feeds import entities as f_entities
@@ -35,8 +36,6 @@ from ffun.loader.domain import (
     store_entries,
     sync_feed_info,
 )
-from ffun.loader.entities import ProxyState
-from ffun.loader.operations import update_proxy_states
 from ffun.loader.settings import Proxy, settings
 from ffun.parsers import entities as p_entities
 from ffun.parsers.tests import make as p_make
@@ -181,7 +180,7 @@ class TestLoadContentWithProxies:
         respx_mock.get(https_url).mock(return_value=httpx.Response(503))
         respx_mock.get(http_url).mock(return_value=httpx.Response(200, text="Story preview"))
 
-        response = await load_content_with_proxies(AbsoluteUrl(http_url))
+        response = await load_content_with_proxies(str_to_absolute_url(http_url))
 
         calls = cast(list[Call], respx_mock.calls)
         assert [str(call.request.url) for call in calls] == [https_url, http_url]
@@ -190,7 +189,7 @@ class TestLoadContentWithProxies:
     @pytest.mark.asyncio
     async def test_preserves_the_query(self, mocker: MockerFixture, respx_mock: MockRouter) -> None:
         mocker.patch.object(settings, "proxies", [Proxy(name=uuid.uuid4().hex)])
-        url = AbsoluteUrl("https://news.example/articles?limit=3&topic=city")
+        url = str_to_absolute_url("https://news.example/articles?limit=3&topic=city")
         respx_mock.get(url).mock(return_value=httpx.Response(200))
 
         response = await load_content_with_proxies(url)
@@ -200,7 +199,7 @@ class TestLoadContentWithProxies:
     @pytest.mark.asyncio
     async def test_removes_the_fragment(self, mocker: MockerFixture, respx_mock: MockRouter) -> None:
         mocker.patch.object(settings, "proxies", [Proxy(name=uuid.uuid4().hex)])
-        url = AbsoluteUrl("https://news.example/articles#latest")
+        url = str_to_absolute_url("https://news.example/articles#latest")
         respx_mock.get("https://news.example/articles").mock(return_value=httpx.Response(200))
 
         response = await load_content_with_proxies(url)
@@ -208,11 +207,11 @@ class TestLoadContentWithProxies:
         assert response.url.fragment == ""
 
     @pytest.mark.asyncio
-    async def test_keeps_the_explicit_http_default_port_when_trying_https(
+    async def test_preserves_an_explicit_port_when_trying_https(
         self, mocker: MockerFixture, respx_mock: MockRouter
     ) -> None:
         mocker.patch.object(settings, "proxies", [Proxy(name=uuid.uuid4().hex)])
-        url = AbsoluteUrl("http://news.example:80/articles")
+        url = str_to_absolute_url("//news.example:80/articles")
         https_url = "https://news.example:80/articles"
         respx_mock.get(https_url).mock(return_value=httpx.Response(200))
 
@@ -221,49 +220,62 @@ class TestLoadContentWithProxies:
         assert str(response.url) == https_url
 
     @pytest.mark.asyncio
-    async def test_skips_a_suspended_proxy(self, mocker: MockerFixture) -> None:
+    async def test_skips_a_suspended_proxy(self, mocker: MockerFixture, respx_mock: MockRouter) -> None:
         suspended = Proxy(name=uuid.uuid4().hex)
         working = Proxy(name=uuid.uuid4().hex)
         mocker.patch.object(settings, "proxies", [suspended, working])
-        await update_proxy_states({suspended.name: ProxyState.suspended})
-        load_content = mocker.patch("ffun.loader.operations.load_content", return_value=httpx.Response(200))
-        url = AbsoluteUrl("https://news.example/articles")
+        anchor = "https://news.example/proxy-check"
+        mocker.patch.object(settings, "proxy_anchors", [anchor])
+        respx_mock.head(anchor).mock(side_effect=[httpx.Response(503), httpx.Response(200)])
+        await check_proxies_availability()
 
-        await load_content_with_proxies(url)
+        url = str_to_absolute_url("https://news.example/articles")
+        respx_mock.get(url).mock(return_value=httpx.Response(200, text="Story preview"))
 
-        load_content.assert_awaited_once_with(url, working, headers=None)
+        with capture_context_logs() as logs:
+            response = await load_content_with_proxies(url)
+
+        assert response.text == "Story preview"
+        assert_logs(logs, skip_suspended_proxy=1, proxy_error=0, feed_loaded=1, all_proxies_suspended=0)
+        assert_logs_has_record(logs, "skip_suspended_proxy", proxy=suspended.name)
+        assert_logs_has_record(logs, "feed_loaded", proxy=working.name)
 
     @pytest.mark.asyncio
-    async def test_tries_the_next_available_proxy_after_a_failure(self, mocker: MockerFixture) -> None:
+    async def test_tries_the_next_available_proxy_after_a_failure(
+        self, mocker: MockerFixture, respx_mock: MockRouter
+    ) -> None:
         failing = Proxy(name=uuid.uuid4().hex)
         working = Proxy(name=uuid.uuid4().hex)
         mocker.patch.object(settings, "proxies", [failing, working])
-        attempts: list[Proxy] = []
+        url = str_to_absolute_url("https://news.example/articles")
+        respx_mock.get(url).mock(side_effect=[httpx.Response(503), httpx.Response(200, text="Story preview")])
 
-        async def fake_load_content(url: AbsoluteUrl, proxy: Proxy, headers: object = None) -> httpx.Response:
-            attempts.append(proxy)
-            if proxy == failing:
-                raise lo_errors.LoadError(feed_error_code=f_entities.FeedError.network_connection_timeout)
-            return httpx.Response(200, request=httpx.Request("GET", url), text="Story preview")
+        with capture_context_logs() as logs:
+            response = await load_content_with_proxies(url)
 
-        mocker.patch("ffun.loader.operations.load_content", side_effect=fake_load_content)
-
-        response = await load_content_with_proxies(str_to_absolute_url("https://news.example/articles"))
-
-        assert attempts == [failing, working]
         assert response.text == "Story preview"
+        assert_logs(logs, skip_suspended_proxy=0, proxy_error=1, feed_loaded=1, all_proxies_suspended=0)
+        assert_logs_has_record(logs, "proxy_error", proxy=failing.name)
+        assert_logs_has_record(logs, "feed_loaded", proxy=working.name)
 
     @pytest.mark.asyncio
-    async def test_raises_an_error_when_all_proxies_are_suspended(self, mocker: MockerFixture) -> None:
+    async def test_raises_an_error_when_all_proxies_are_suspended(
+        self, mocker: MockerFixture, respx_mock: MockRouter
+    ) -> None:
         proxy = Proxy(name=uuid.uuid4().hex)
         mocker.patch.object(settings, "proxies", [proxy])
-        await update_proxy_states({proxy.name: ProxyState.suspended})
-        load_content = mocker.patch("ffun.loader.operations.load_content")
+        anchor = "https://news.example/proxy-check"
+        mocker.patch.object(settings, "proxy_anchors", [anchor])
+        respx_mock.head(anchor).mock(return_value=httpx.Response(503))
+        await check_proxies_availability()
 
-        with pytest.raises(lo_errors.AllProxiesSuspended):
-            await load_content_with_proxies(str_to_absolute_url("https://news.example/articles"))
+        with capture_context_logs() as logs:
+            with pytest.raises(lo_errors.AllProxiesSuspended):
+                await load_content_with_proxies(str_to_absolute_url("https://news.example/articles"))
 
-        load_content.assert_not_awaited()
+        calls = cast(list[Call], respx_mock.calls)
+        assert [call.request.method for call in calls] == ["HEAD"]
+        assert_logs(logs, all_proxies_suspended=1, try_proxy=0, skip_suspended_proxy=0, proxy_error=0, feed_loaded=0)
 
 
 async def assert_filtered_entry_equal_to_info(entry_info: p_entities.EntryInfo, entry: l_entities.Entry) -> None:
