@@ -9,22 +9,13 @@ from ffun.core.errors import Error
 from ffun.core.postgresql import execute
 from ffun.domain.entities import AbsoluteUrl, UnknownUrl
 from ffun.domain.urls import normalize_classic_unknown_url, to_resource_url, url_to_source_uid, url_to_uid
-from ffun.extractors.domain import (
-    AddToFeed,
-    ExtractEntryBody,
-    ExtractEntryPublishedAt,
-    ExtractEntryTitle,
-    ExtractFeedDescription,
-    ExtractFeedSiteUrl,
-    ExtractFeedTitle,
-    ExtractHtml,
-    Extractor,
-    ExtractUrls,
-    LoadUrl,
-    ParseHtml,
-    RemoveHtml,
-)
+from ffun.extractors.domain import Extractor
 from ffun.extractors.entities import ExtractionTag, LoadBudget, UrlPiece
+from ffun.extractors.rules.assembly import AddToFeed
+from ffun.extractors.rules.entry_fields import ExtractEntryBody, ExtractEntryPublishedAt, ExtractEntryTitle
+from ffun.extractors.rules.feed_fields import ExtractFeedDescription, ExtractFeedSiteUrl, ExtractFeedTitle
+from ffun.extractors.rules.html import ExtractHtml, ExtractUrls, ParseHtml, RemoveHtml
+from ffun.extractors.rules.urls import LoadUrl
 from ffun.library.operations import all_entries_iterator, count_total_entries
 from ffun.parsers.entities import FeedInfo
 

@@ -1,15 +1,11 @@
 from ffun.domain.urls import str_to_absolute_url, str_to_resource_url
 from ffun.extractors import html
-from ffun.extractors.domain import (
-    AddToFeed,
-    ExtractEntryTitle,
-    Extractor,
-    ExtractUrls,
-    FeedBuilder,
-    LoadUrl,
-    ParseHtml,
-)
+from ffun.extractors.domain import Extractor, FeedBuilder
 from ffun.extractors.entities import ExtractionTag, HtmlPiece, LoadBudget
+from ffun.extractors.rules.assembly import AddToFeed
+from ffun.extractors.rules.entry_fields import ExtractEntryTitle
+from ffun.extractors.rules.html import ExtractUrls, ParseHtml
+from ffun.extractors.rules.urls import LoadUrl
 
 
 def tags(*values: str) -> frozenset[ExtractionTag]:
