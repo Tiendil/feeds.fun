@@ -77,6 +77,9 @@ def _extract_published_at(entry: Mapping[str, object]) -> datetime.datetime:
 # TODO: we should use more formal way to detect uniqueness of entry
 # TODO: external id must be normalized
 def _extract_external_id(entry: object) -> str:
+    # Many feeds use distinct GUIDs or Atom IDs for items that share a URL.
+    # TODO: Consider using the declared ID as the primary external_id when present.
+    # First verify compatibility with stored IDs, uniqueness constraints, and cross-feed deduplication.
     return entry.get("link")  # type: ignore
 
 

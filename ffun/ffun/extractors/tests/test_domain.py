@@ -1,25 +1,40 @@
+from collections.abc import Iterable
 from typing import cast
 
 import httpx
 import pytest
+from pytest_mock import MockerFixture
 from respx.models import Call
 from respx.router import MockRouter
 
 from ffun.core.utils import now
-from ffun.domain.entities import AbsoluteUrl
+from ffun.domain.entities import AbsoluteUrl, SourceUid
 from ffun.domain.urls import str_to_resource_url, to_resource_url
-from ffun.extractors.domain import Extractor
-from ffun.extractors.entities import ContentPiece, FeedTitlePiece, LoadBudget, PieceLimit, UrlPiece
-from ffun.extractors.errors import InvalidPieceLimit, PieceLimitExceeded
+from ffun.extractors.domain import Extractor, FeedBuilder
+from ffun.extractors.entities import (
+    ContentPiece,
+    DataPiece,
+    EntryTitlePiece,
+    FeedTitlePiece,
+    LoadBudget,
+    PieceLimit,
+    UrlPiece,
+)
+from ffun.extractors.errors import InvalidPieceLimit, PieceLimitExceeded, SkipPiece
 from ffun.extractors.rules.assembly import AddToFeed
+from ffun.extractors.rules.base import ExtractionRule
 from ffun.extractors.rules.entry_fields import ExtractEntryBody, ExtractEntryPublishedAt, ExtractEntryTitle
 from ffun.extractors.rules.feed_fields import ExtractFeedDescription, ExtractFeedSiteUrl, ExtractFeedTitle
 from ffun.extractors.rules.html import ExtractHtml, ParseHtml, RemoveHtml
 from ffun.extractors.rules.urls import LoadUrl
 from ffun.extractors.tests import make
+from ffun.integrations.tests.helpers import FakeIntegration
 
 
 class TestExtractor:
+    def test_init__uses_the_default_piece_limit(self) -> None:
+        assert Extractor(rules=[]).max_pieces == PieceLimit(100_000)
+
     @pytest.mark.parametrize("max_pieces", [PieceLimit(0), PieceLimit(-1)])
     def test_init__rejects_a_nonpositive_piece_limit(self, max_pieces: PieceLimit) -> None:
         with pytest.raises(InvalidPieceLimit):
@@ -95,6 +110,36 @@ class TestExtractor:
         assert feed.title == ""
 
     @pytest.mark.asyncio
+    async def test_extract__discards_buffered_outputs_when_a_rule_skips_its_input(self) -> None:
+        class SkipContent(ExtractionRule):
+            input_type = ContentPiece
+
+            async def apply(self, piece: DataPiece, feed: FeedBuilder) -> Iterable[DataPiece]:
+                raise SkipPiece()
+
+        discard = make.tags("discard")
+        parsed = make.tags("parsed")
+        url = str_to_resource_url("https://news.example/articles")
+        extractor = Extractor(
+            rules=[
+                ParseHtml(output_tags=parsed),
+                SkipContent(required_tags=discard),
+                ExtractFeedTitle(required_tags=parsed, output_tags=frozenset(), xpath="//h1"),
+                AddToFeed(),
+            ]
+        )
+
+        feed = await extractor.extract(
+            url,
+            [
+                ContentPiece(url=url, content="<h1>Discarded</h1>", tags=discard),
+                ContentPiece(url=url, content="<h1>Kept</h1>"),
+            ],
+        )
+
+        assert feed.title == "Kept"
+
+    @pytest.mark.asyncio
     async def test_extract__applies_feed_fields_in_queue_order(self) -> None:
         feed_url = str_to_resource_url("https://news.example/articles")
         extractor = Extractor(rules=[AddToFeed()])
@@ -108,6 +153,27 @@ class TestExtractor:
         )
 
         assert feed.title == "City News"
+
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize(
+        ("source", "integration_source"),
+        [(None, "news.example"), (SourceUid("configured.example"), "configured.example")],
+    )
+    async def test_extract__applies_the_feed_source_integration_to_a_generic_entry_piece(
+        self, mocker: MockerFixture, source: SourceUid | None, integration_source: str
+    ) -> None:
+        integration = FakeIntegration([integration_source], [])
+        mocker.patch("ffun.integrations.domain.settings.integrations", [integration])
+        feed_url = str_to_resource_url("https://news.example/articles")
+        entry_url = AbsoluteUrl("https://different.example/first")
+        piece = EntryTitlePiece(external_id="/first", external_url=entry_url, title="First article")
+
+        feed = await Extractor(rules=[AddToFeed()]).extract(feed_url, [piece], source=source)
+
+        (entry,) = feed.entries
+        assert entry.external_id == "/first"
+        assert entry.external_url == entry_url
+        assert entry.external_tags == {"fake-plugin"}
 
     @pytest.mark.asyncio
     async def test_extract__assembles_entry_fields_from_listing_and_article_pages(self) -> None:
@@ -152,6 +218,7 @@ class TestExtractor:
         )
 
         (entry,) = feed.entries
+        assert entry.external_id == first_url
         assert entry.external_url == first_url
         assert entry.title == "First article"
         assert entry.body == "Listing preview"
@@ -222,7 +289,7 @@ class TestExtractor:
         feed = await extractor.extract(to_resource_url(index_url), [piece])
 
         (entry,) = feed.entries
-        assert entry.external_url == "https://news.example/earlier#summary"
+        assert entry.external_id == entry.external_url == "https://news.example/earlier#summary"
 
     @pytest.mark.asyncio
     async def test_extract__reads_the_html_charset_when_http_has_no_charset(self, respx_mock: MockRouter) -> None:

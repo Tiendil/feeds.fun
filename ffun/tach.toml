@@ -154,6 +154,8 @@ layer = "tags_workflow"
 [[modules]]
 path = "ffun.extractors"
 depends_on = [
+    "ffun.integrations",
+    "ffun.library",
     "ffun.loader",
     "ffun.parsers",
 ]
@@ -172,6 +174,7 @@ layer = "feeds_workflow"
 path = "ffun.loader"
 depends_on = [
     "ffun.dispatcher",
+    "ffun.extractors",
     "ffun.feeds",
     "ffun.feeds_collections",
     "ffun.feeds_links",

@@ -45,7 +45,13 @@ class ExtractEntryTitle(EntryFieldRule):
         title = html.first_text(piece.element, self.xpath)
         if title is None:
             return None
-        return EntryTitlePiece(url=url, title=title, tags=self.output_tags, remaining_loads=piece.remaining_loads)
+        return EntryTitlePiece(
+            external_id=url,
+            external_url=url,
+            title=title,
+            tags=self.output_tags,
+            remaining_loads=piece.remaining_loads,
+        )
 
 
 class ExtractEntryBody(EntryFieldRule):
@@ -53,7 +59,9 @@ class ExtractEntryBody(EntryFieldRule):
         body = html.first_body(piece.element, self.xpath)
         if body is None:
             return None
-        return EntryBodyPiece(url=url, body=body, tags=self.output_tags, remaining_loads=piece.remaining_loads)
+        return EntryBodyPiece(
+            external_id=url, external_url=url, body=body, tags=self.output_tags, remaining_loads=piece.remaining_loads
+        )
 
 
 class ExtractEntryPublishedAt(EntryFieldRule):
@@ -71,5 +79,9 @@ class ExtractEntryPublishedAt(EntryFieldRule):
         if timestamp.tzinfo is None:
             timestamp = timestamp.replace(tzinfo=datetime.timezone.utc)
         return EntryPublishedAtPiece(
-            url=url, published_at=timestamp, tags=self.output_tags, remaining_loads=piece.remaining_loads
+            external_id=url,
+            external_url=url,
+            published_at=timestamp,
+            tags=self.output_tags,
+            remaining_loads=piece.remaining_loads,
         )

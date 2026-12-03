@@ -49,13 +49,17 @@ class TestHtmlPiece:
 class TestEntryPublishedAtPiece:
     def test_model_validate__accepts_a_timezone_aware_publication_time(self) -> None:
         published_at = now()
-        data: dict[str, object] = {"url": _URL, "published_at": published_at}
+        data: dict[str, object] = {"external_id": "/first", "external_url": _URL, "published_at": published_at}
 
         piece = EntryPublishedAtPiece.model_validate(data)
 
         assert piece.published_at == published_at
 
     def test_model_validate__rejects_a_naive_publication_time(self) -> None:
-        data: dict[str, object] = {"url": _URL, "published_at": now().replace(tzinfo=None)}
+        data: dict[str, object] = {
+            "external_id": "/first",
+            "external_url": _URL,
+            "published_at": now().replace(tzinfo=None),
+        }
         with pytest.raises(pydantic.ValidationError, match="published_at"):
             EntryPublishedAtPiece.model_validate(data)

@@ -6,7 +6,10 @@ from ffun.domain.urls import str_to_resource_url
 from ffun.extractors.builder import FeedBuilder
 from ffun.extractors.entities import (
     EntryBodyPiece,
+    EntryExternalTagsPiece,
+    EntryOrderPiece,
     EntryPublishedAtPiece,
+    EntryReferencesPiece,
     EntryTitlePiece,
     FeedDescriptionPiece,
     FeedSiteUrlPiece,
@@ -15,6 +18,7 @@ from ffun.extractors.entities import (
 )
 from ffun.extractors.errors import UnsupportedDataPiece
 from ffun.extractors.rules.assembly import AddToFeed
+from ffun.library.entities import Reference, ReferenceKind
 
 
 class TestAddToFeed:
@@ -39,21 +43,45 @@ class TestAddToFeed:
         assert feed_builder.build().site_url == site_url
 
     @pytest.mark.asyncio
-    async def test_apply__adds_an_entry_title_at_the_piece_url(self, feed_builder: FeedBuilder) -> None:
+    async def test_apply__adds_entry_tags_for_the_external_id(self, feed_builder: FeedBuilder) -> None:
         url = AbsoluteUrl("https://news.example/stories/first")
-        piece = EntryTitlePiece(url=url, title="First article")
+        feed_builder.get_or_create("/first", external_url=url).add_title("First article")
+        piece = EntryExternalTagsPiece(external_id="/first", external_url=url, external_tags={"city"})
+
+        await AddToFeed().apply(piece, feed_builder)
+
+        (entry,) = feed_builder.build().entries
+        assert entry.external_tags == {"city"}
+
+    @pytest.mark.asyncio
+    async def test_apply__adds_entry_references_for_the_external_id(self, feed_builder: FeedBuilder) -> None:
+        url = AbsoluteUrl("https://news.example/stories/first")
+        reference = Reference(kind=ReferenceKind.page, url=AbsoluteUrl("https://news.example/related"))
+        feed_builder.get_or_create("/first", external_url=url).add_title("First article")
+        piece = EntryReferencesPiece(external_id="/first", external_url=url, references=[reference])
+
+        await AddToFeed().apply(piece, feed_builder)
+
+        (entry,) = feed_builder.build().entries
+        assert entry.references == [reference]
+
+    @pytest.mark.asyncio
+    async def test_apply__adds_an_entry_title_for_the_external_id(self, feed_builder: FeedBuilder) -> None:
+        url = AbsoluteUrl("https://news.example/stories/first")
+        piece = EntryTitlePiece(external_id="/first", external_url=url, title="First article")
 
         await AddToFeed().apply(piece, feed_builder)
         (entry,) = feed_builder.build().entries
 
+        assert entry.external_id == "/first"
         assert entry.external_url == url
         assert entry.title == "First article"
 
     @pytest.mark.asyncio
-    async def test_apply__adds_an_entry_body_at_the_piece_url(self, feed_builder: FeedBuilder) -> None:
+    async def test_apply__adds_an_entry_body_for_the_external_id(self, feed_builder: FeedBuilder) -> None:
         url = AbsoluteUrl("https://news.example/stories/first")
-        feed_builder.get_or_create(url).add_title("First article")
-        piece = EntryBodyPiece(url=url, body="<p>Latest reports</p>")
+        feed_builder.get_or_create("/first", external_url=url).add_title("First article")
+        piece = EntryBodyPiece(external_id="/first", external_url=url, body="<p>Latest reports</p>")
 
         await AddToFeed().apply(piece, feed_builder)
         (entry,) = feed_builder.build().entries
@@ -61,15 +89,48 @@ class TestAddToFeed:
         assert entry.body == "<p>Latest reports</p>"
 
     @pytest.mark.asyncio
-    async def test_apply__adds_an_entry_publication_time_at_the_piece_url(self, feed_builder: FeedBuilder) -> None:
+    async def test_apply__adds_an_entry_publication_time_for_the_external_id(self, feed_builder: FeedBuilder) -> None:
         url = AbsoluteUrl("https://news.example/stories/first")
-        feed_builder.get_or_create(url).add_title("First article")
+        feed_builder.get_or_create("/first", external_url=url).add_title("First article")
         published_at = now()
 
-        await AddToFeed().apply(EntryPublishedAtPiece(url=url, published_at=published_at), feed_builder)
+        piece = EntryPublishedAtPiece(external_id="/first", external_url=url, published_at=published_at)
+
+        await AddToFeed().apply(piece, feed_builder)
         (entry,) = feed_builder.build().entries
 
         assert entry.published_at == published_at
+
+    @pytest.mark.asyncio
+    async def test_apply__combines_fields_with_the_same_id_across_urls(self, feed_builder: FeedBuilder) -> None:
+        first_url = AbsoluteUrl("https://news.example/stories/first")
+        later_url = AbsoluteUrl("https://news.example/stories/updated")
+        rule = AddToFeed()
+
+        await rule.apply(
+            EntryTitlePiece(external_id="/article", external_url=first_url, title="First article"), feed_builder
+        )
+        await rule.apply(
+            EntryBodyPiece(external_id="/article", external_url=later_url, body="<p>Latest reports</p>"), feed_builder
+        )
+
+        (entry,) = feed_builder.build().entries
+        assert entry.external_id == "/article"
+        assert entry.external_url == first_url
+        assert entry.title == "First article"
+        assert entry.body == "<p>Latest reports</p>"
+
+    @pytest.mark.asyncio
+    async def test_apply__records_feed_order_for_existing_entries(self, feed_builder: FeedBuilder) -> None:
+        url = AbsoluteUrl("https://news.example/stories/repeated")
+        feed_builder.get_or_create("/second", external_url=url).add_title("Second")
+        feed_builder.get_or_create("/first", external_url=url).add_title("First")
+        rule = AddToFeed()
+
+        await rule.apply(EntryOrderPiece(external_id="/first"), feed_builder)
+        await rule.apply(EntryOrderPiece(external_id="/second"), feed_builder)
+
+        assert [entry.external_id for entry in feed_builder.build().entries] == ["/first", "/second"]
 
     @pytest.mark.asyncio
     async def test_apply__emits_no_new_pieces(self, feed_builder: FeedBuilder) -> None:

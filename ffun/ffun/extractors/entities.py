@@ -1,14 +1,17 @@
-from typing import NewType
+from collections.abc import Mapping
+from typing import Annotated, NewType
 
 import pydantic
 
 from ffun.core.entities import BaseEntity
 from ffun.domain.entities import AbsoluteUrl
 from ffun.extractors.html import HtmlElement
+from ffun.library.entities import Reference
 
 ExtractionTag = NewType("ExtractionTag", str)
 LoadBudget = NewType("LoadBudget", int)
 PieceLimit = NewType("PieceLimit", int)
+_FeedMapping = Mapping[str, object]
 
 
 class DataPiece(BaseEntity):
@@ -40,6 +43,28 @@ class HtmlPiece(DataPiece):
     element: HtmlElement
 
 
+class FeedChannelPiece(DataPiece):
+    """The decoded feed and its entries at the document URL."""
+
+    url: AbsoluteUrl
+    # Keep feedparser's mappings intact so virtual keys such as enclosures still work.
+    metadata: pydantic.InstanceOf[_FeedMapping]
+    entries: list[pydantic.InstanceOf[_FeedMapping]]
+
+
+class _EntryPiece(DataPiece):
+    external_id: str
+    # Keep the resolved URL intact until the builder filters self-references.
+    external_url: Annotated[AbsoluteUrl, pydantic.StringConstraints(strip_whitespace=False)]
+
+
+class FeedEntryPiece(_EntryPiece):
+    """One raw entry with its resolved URL and original link."""
+
+    document_url: AbsoluteUrl
+    data: pydantic.InstanceOf[_FeedMapping]
+
+
 class FeedTitlePiece(DataPiece):
     title: str
 
@@ -52,17 +77,27 @@ class FeedSiteUrlPiece(DataPiece):
     site_url: AbsoluteUrl
 
 
-class _EntryFieldPiece(DataPiece):
-    url: AbsoluteUrl
+class EntryOrderPiece(DataPiece):
+    """Record an entry's place in the order of the source document."""
+
+    external_id: str
 
 
-class EntryTitlePiece(_EntryFieldPiece):
+class EntryTitlePiece(_EntryPiece):
     title: str
 
 
-class EntryBodyPiece(_EntryFieldPiece):
+class EntryBodyPiece(_EntryPiece):
     body: str
 
 
-class EntryPublishedAtPiece(_EntryFieldPiece):
+class EntryPublishedAtPiece(_EntryPiece):
     published_at: pydantic.AwareDatetime
+
+
+class EntryExternalTagsPiece(_EntryPiece):
+    external_tags: set[str]
+
+
+class EntryReferencesPiece(_EntryPiece):
+    references: list[Reference]

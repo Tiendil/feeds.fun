@@ -39,7 +39,8 @@ class TestEntryFieldRule:
 
         assert list(rule.transform(article_piece)) == [
             EntryTitlePiece(
-                url=AbsoluteUrl("https://news.example/stories/first"),
+                external_id="https://news.example/stories/first",
+                external_url=AbsoluteUrl("https://news.example/stories/first"),
                 title="First article",
                 remaining_loads=LoadBudget(2),
             )
@@ -66,7 +67,7 @@ class TestExtractEntryTitle:
         rule = ExtractEntryTitle(xpath="(//h1)[1]", output_tags=tags)
 
         assert rule.extract_field(article_piece, url) == EntryTitlePiece(
-            url=url, title="First article", tags=tags, remaining_loads=LoadBudget(2)
+            external_id=url, external_url=url, title="First article", tags=tags, remaining_loads=LoadBudget(2)
         )
 
     def test_extract_field__returns_none_when_the_title_is_missing(self, article_piece: HtmlPiece) -> None:
@@ -82,7 +83,11 @@ class TestExtractEntryBody:
         rule = ExtractEntryBody(xpath="//p", output_tags=tags)
 
         assert rule.extract_field(article_piece, url) == EntryBodyPiece(
-            url=url, body="<p>Before <span>menu</span> after</p>", tags=tags, remaining_loads=LoadBudget(2)
+            external_id=url,
+            external_url=url,
+            body="<p>Before <span>menu</span> after</p>",
+            tags=tags,
+            remaining_loads=LoadBudget(2),
         )
 
     @pytest.mark.parametrize("xpath", ["//aside", "normalize-space(//aside)"])
@@ -112,7 +117,8 @@ class TestExtractEntryPublishedAt:
         rule = ExtractEntryPublishedAt(xpath="//time/@datetime", output_tags=tags)
 
         assert rule.extract_field(article_piece, url) == EntryPublishedAtPiece(
-            url=url,
+            external_id=url,
+            external_url=url,
             published_at=datetime.datetime(2024, 2, 29, tzinfo=datetime.UTC),
             tags=tags,
             remaining_loads=LoadBudget(2),
