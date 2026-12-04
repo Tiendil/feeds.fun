@@ -380,7 +380,10 @@ def tmp_compare_feeds(  # noqa: CCR001
     *,
     parse_times: _ParseTimes | None = None,
 ) -> None:
-    """Report the first inconsistency in the feed comparison."""
+    """Report the first inconsistency in the feed comparison when enabled."""
+    if not settings.enable_parsers_comparison:
+        return
+
     if new_extractor_feed is not None:
         extractor_duplicate_id = next(_tmp_duplicate_entry_ids(new_extractor_feed.entries), None)
         if extractor_duplicate_id is not None:

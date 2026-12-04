@@ -253,9 +253,14 @@ class TestTmpFirstChangedEntryField:
 _FeedReports = list[tuple[ResourceUrl, dict[str, object]]]
 
 
+@pytest.fixture()
+def enable_parsers_comparison(mocker: MockerFixture) -> None:
+    mocker.patch("ffun.loader.operations.settings.enable_parsers_comparison", True)
+
+
 class TestTmpCompareFeeds:
-    @pytest.fixture(autouse=True)
-    def reports(self, mocker: MockerFixture) -> _FeedReports:
+    @pytest.fixture()
+    def reports(self, mocker: MockerFixture, enable_parsers_comparison: None) -> _FeedReports:
         reports: _FeedReports = []
 
         def capture(url: ResourceUrl, details: dict[str, object]) -> None:
@@ -263,6 +268,16 @@ class TestTmpCompareFeeds:
 
         mocker.patch("ffun.loader.operations._tmp_report_feed_differences", side_effect=capture)
         return reports
+
+    def test_skips_comparison_when_disabled(
+        self, mocker: MockerFixture, legacy_feed: FeedInfo, sentry_report: tuple[Mock, Mock]
+    ) -> None:
+        mocker.patch("ffun.loader.operations.settings.enable_parsers_comparison", False)
+        _, capture_message = sentry_report
+
+        tmp_compare_feeds(legacy_feed, None)
+
+        capture_message.assert_not_called()
 
     def test_reports_only_the_first_extractor_duplicate(self, legacy_feed: FeedInfo, reports: _FeedReports) -> None:
         entry = legacy_feed.entries[0]
@@ -438,6 +453,7 @@ class TestTmpReportFeedDifferences:
         capture_message.assert_called_once_with("feed_extractor_mismatch", level="warning")
 
 
+@pytest.mark.usefixtures("enable_parsers_comparison")
 class TestParseContent:
     @pytest.mark.asyncio
     async def test_passes_the_same_input_and_returns_the_exact_legacy_feed(
