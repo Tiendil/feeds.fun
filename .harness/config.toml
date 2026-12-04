@@ -89,105 +89,37 @@ fragments = [
 
 skipped_fragments = []
 
-# Codex roles. Description file and fragment paths are relative to the repository root.
-# Generate .codex/agents/ with mise run harness:codex:roles:generate.
-[[roles.role]]
-name = "default"
-description = { file = ".vendor/shared-harness/workers/descriptions/default.md" }
-fragments = [
-  ".vendor/shared-harness/workers/roles/default.md",
-  ".vendor/shared-harness/workers/behaviors/communication.md",
-  ".vendor/shared-harness/workers/behaviors/consent.md",
-  ".vendor/shared-harness/workers/behaviors/write_ownership.md",
-  ".vendor/shared-harness/workers/behaviors/writing_tests_prohibited.md",
-  ".vendor/shared-harness/workers/behaviors/complex_research_prohibited.md",
-  ".vendor/shared-harness/workers/behaviors/final_review_prohibited.md",
-]
+# Codex worker roles. Import paths and inline file references are relative to the repository root.
+# An entry can override whole preset fields. File references in a preset are relative to its directory.
+# Generate .codex/agents/ with mise run harness:generate.
+[[workers.role]]
+import = ".vendor/shared-harness/workers/presets/default.toml"
 
-[[roles.role]]
-name = "qa_automation"
-description = { file = ".vendor/shared-harness/workers/descriptions/qa_automation.md" }
-fragments = [
-  ".vendor/shared-harness/workers/roles/qa_automation.md",
-  ".vendor/shared-harness/workers/behaviors/communication.md",
-  ".vendor/shared-harness/workers/behaviors/consent.md",
-  ".vendor/shared-harness/workers/behaviors/write_ownership.md",
-  ".vendor/shared-harness/workers/behaviors/writing_tests.md",
-  ".vendor/shared-harness/workers/behaviors/complex_research_prohibited.md",
-  ".vendor/shared-harness/workers/behaviors/final_review_prohibited.md",
-]
+[[workers.role]]
+import = ".vendor/shared-harness/workers/presets/qa_automation.toml"
 
-[[roles.role]]
-name = "research_document_extractor"
-description = { file = ".vendor/shared-harness/workers/descriptions/research_document_extractor.md" }
-fragments = [
-  ".vendor/shared-harness/workers/roles/research_document_extractor.md",
-  ".vendor/shared-harness/workers/behaviors/communication.md",
-  ".vendor/shared-harness/workers/behaviors/consent.md",
-  ".vendor/shared-harness/workers/behaviors/write_ownership.md",
-  ".vendor/shared-harness/workers/behaviors/writing_tests_prohibited.md",
-  ".vendor/shared-harness/workers/behaviors/complex_research.md",
-  ".vendor/shared-harness/workers/behaviors/final_review_prohibited.md",
-]
+[[workers.role]]
+import = ".vendor/shared-harness/workers/presets/research_document_extractor.toml"
 
-[[roles.role]]
-name = "research_analysis"
-description = { file = ".vendor/shared-harness/workers/descriptions/research_analysis.md" }
-fragments = [
-  ".vendor/shared-harness/workers/roles/research_analysis.md",
-  ".vendor/shared-harness/workers/behaviors/communication.md",
-  ".vendor/shared-harness/workers/behaviors/consent.md",
-  ".vendor/shared-harness/workers/behaviors/write_ownership.md",
-  ".vendor/shared-harness/workers/behaviors/writing_tests_prohibited.md",
-  ".vendor/shared-harness/workers/behaviors/complex_research.md",
-  ".vendor/shared-harness/workers/behaviors/final_review_prohibited.md",
-]
+[[workers.role]]
+import = ".vendor/shared-harness/workers/presets/research_analysis.toml"
 
-[[roles.role]]
-name = "reviewer_business"
-description = { file = ".vendor/shared-harness/workers/descriptions/reviewer_business.md" }
-fragments = [
-  ".vendor/shared-harness/workers/roles/reviewer_business.md",
-  ".vendor/shared-harness/workers/behaviors/communication.md",
-  ".vendor/shared-harness/workers/behaviors/consent.md",
-  ".vendor/shared-harness/workers/behaviors/write_ownership.md",
-  ".vendor/shared-harness/workers/behaviors/writing_tests_prohibited.md",
-  ".vendor/shared-harness/workers/behaviors/complex_research_prohibited.md",
-  ".vendor/shared-harness/workers/behaviors/final_review.md",
-]
+[[workers.role]]
+import = ".vendor/shared-harness/workers/presets/reviewer_business.toml"
 
-[[roles.role]]
-name = "reviewer_technical"
-description = { file = ".vendor/shared-harness/workers/descriptions/reviewer_technical.md" }
-fragments = [
-  ".vendor/shared-harness/workers/roles/reviewer_technical.md",
-  ".vendor/shared-harness/workers/behaviors/communication.md",
-  ".vendor/shared-harness/workers/behaviors/consent.md",
-  ".vendor/shared-harness/workers/behaviors/write_ownership.md",
-  ".vendor/shared-harness/workers/behaviors/writing_tests_prohibited.md",
-  ".vendor/shared-harness/workers/behaviors/complex_research_prohibited.md",
-  ".vendor/shared-harness/workers/behaviors/final_review.md",
-]
+[[workers.role]]
+import = ".vendor/shared-harness/workers/presets/reviewer_technical.toml"
 
-[[roles.role]]
-name = "reviewer_user_experience"
-description = { file = ".vendor/shared-harness/workers/descriptions/reviewer_user_experience.md" }
-fragments = [
-  ".vendor/shared-harness/workers/roles/reviewer_user_experience.md",
-  ".vendor/shared-harness/workers/behaviors/communication.md",
-  ".vendor/shared-harness/workers/behaviors/consent.md",
-  ".vendor/shared-harness/workers/behaviors/write_ownership.md",
-  ".vendor/shared-harness/workers/behaviors/writing_tests_prohibited.md",
-  ".vendor/shared-harness/workers/behaviors/complex_research_prohibited.md",
-  ".vendor/shared-harness/workers/behaviors/final_review.md",
-]
+[[workers.role]]
+import = ".vendor/shared-harness/workers/presets/reviewer_user_experience.toml"
 
-[[roles.role]]
+# Disabled built-in roles.
+[[workers.role]]
 name = "worker"
 description = { file = ".vendor/shared-harness/workers/descriptions/disabled.md" }
 fragments = [".vendor/shared-harness/workers/descriptions/disabled.md"]
 
-[[roles.role]]
+[[workers.role]]
 name = "explorer"
 description = { file = ".vendor/shared-harness/workers/descriptions/disabled.md" }
 fragments = [".vendor/shared-harness/workers/descriptions/disabled.md"]
