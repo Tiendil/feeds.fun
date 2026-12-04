@@ -3,7 +3,7 @@ import pytest
 from ffun.domain.entities import AbsoluteUrl
 from ffun.extractors import html
 from ffun.extractors.builder import FeedBuilder
-from ffun.extractors.entities import ContentPiece, HtmlPiece, LoadBudget, UrlPiece
+from ffun.extractors.entities import ContentPiece, HtmlPiece, LoadBudget, UrlPiece, XPath
 from ffun.extractors.rules.html import ExtractHtml, ExtractUrls, ParseHtml, RemoveHtml
 from ffun.extractors.tests import make
 
@@ -53,10 +53,10 @@ class TestParseHtml:
 class TestRemoveHtml:
     @pytest.mark.parametrize(
         ("xpath", "expected_text"),
-        [("//span", "Before  after"), ("//aside", "Before menu after")],
+        [(XPath("//span"), "Before  after"), (XPath("//aside"), "Before menu after")],
     )
     def test_transform__removes_matches_on_a_copy(
-        self, article_piece: HtmlPiece, xpath: str, expected_text: str
+        self, article_piece: HtmlPiece, xpath: XPath, expected_text: str
     ) -> None:
         rule = RemoveHtml(xpath=xpath, output_tags=make.tags("clean"))
 
@@ -69,14 +69,14 @@ class TestRemoveHtml:
         assert piece.remaining_loads == article_piece.remaining_loads
 
     def test_transform__emits_no_piece_when_removing_the_root(self, article_piece: HtmlPiece) -> None:
-        rule = RemoveHtml(xpath="/html", output_tags=frozenset())
+        rule = RemoveHtml(xpath=XPath("/html"), output_tags=frozenset())
 
         assert list(rule.transform(article_piece)) == []
 
 
 class TestExtractHtml:
     def test_transform__emits_matching_elements_in_document_order(self, article_piece: HtmlPiece) -> None:
-        rule = ExtractHtml(xpath="//article", output_tags=make.tags("fragment"))
+        rule = ExtractHtml(xpath=XPath("//article"), output_tags=make.tags("fragment"))
 
         first, second = rule.transform(article_piece)
 
@@ -88,7 +88,7 @@ class TestExtractHtml:
         assert first.remaining_loads == second.remaining_loads == article_piece.remaining_loads
 
     def test_transform__copies_the_selected_element(self, article_piece: HtmlPiece) -> None:
-        rule = ExtractHtml(xpath="(//article)[1]", output_tags=frozenset())
+        rule = ExtractHtml(xpath=XPath("(//article)[1]"), output_tags=frozenset())
         (piece,) = rule.transform(article_piece)
         assert isinstance(piece, HtmlPiece)
 
@@ -98,14 +98,14 @@ class TestExtractHtml:
         assert html.first_text(article_piece.element, "(//h1)[1]") == "First article"
 
     def test_transform__emits_no_pieces_for_scalar_matches(self, article_piece: HtmlPiece) -> None:
-        rule = ExtractHtml(xpath="//h1/text()", output_tags=frozenset())
+        rule = ExtractHtml(xpath=XPath("//h1/text()"), output_tags=frozenset())
 
         assert list(rule.transform(article_piece)) == []
 
 
 class TestExtractUrls:
     def test_transform__resolves_a_relative_url_against_the_page_base(self, article_piece: HtmlPiece) -> None:
-        rule = ExtractUrls(xpath="'first'", output_tags=make.tags("link"))
+        rule = ExtractUrls(xpath=XPath("'first'"), output_tags=make.tags("link"))
 
         assert list(rule.transform(article_piece)) == [
             UrlPiece(
@@ -116,7 +116,7 @@ class TestExtractUrls:
         ]
 
     def test_transform__repairs_a_bare_hostname(self, article_piece: HtmlPiece) -> None:
-        rule = ExtractUrls(xpath="'archive.com'", output_tags=frozenset())
+        rule = ExtractUrls(xpath=XPath("'archive.com'"), output_tags=frozenset())
 
         assert list(rule.transform(article_piece)) == [
             UrlPiece(url=AbsoluteUrl("https://archive.com"), remaining_loads=LoadBudget(2))
@@ -124,7 +124,7 @@ class TestExtractUrls:
 
     def test_transform__deduplicates_fragment_variants(self, article_piece: HtmlPiece) -> None:
         rule = ExtractUrls(
-            xpath='("https://news.example/first#latest", "https://news.example/first#archive")',
+            xpath=XPath('("https://news.example/first#latest", "https://news.example/first#archive")'),
             output_tags=frozenset(),
         )
 
@@ -132,8 +132,8 @@ class TestExtractUrls:
             UrlPiece(url=AbsoluteUrl("https://news.example/first"), remaining_loads=LoadBudget(2))
         ]
 
-    @pytest.mark.parametrize("xpath", ["'mailto:news@news.example'", "42", "''", "'  '"])
-    def test_transform__skips_an_unusable_result(self, article_piece: HtmlPiece, xpath: str) -> None:
+    @pytest.mark.parametrize("xpath", [XPath("'mailto:news@news.example'"), XPath("42"), XPath("''"), XPath("'  '")])
+    def test_transform__skips_an_unusable_result(self, article_piece: HtmlPiece, xpath: XPath) -> None:
         rule = ExtractUrls(xpath=xpath, output_tags=frozenset())
 
         assert list(rule.transform(article_piece)) == []

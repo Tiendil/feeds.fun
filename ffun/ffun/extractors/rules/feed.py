@@ -11,7 +11,7 @@ from feedparser.sanitizer import _HTMLSanitizer
 
 from ffun.core import logging, utils
 from ffun.domain import urls
-from ffun.domain.entities import AbsoluteUrl, UnknownUrl
+from ffun.domain.entities import AbsoluteUrl, EntryExternalId, UnknownUrl
 from ffun.extractors import errors
 from ffun.extractors.builder import FeedBuilder
 from ffun.extractors.entities import (
@@ -191,7 +191,7 @@ class SelectFeedEntries(TransformRule):
             # TODO: Consider using the declared ID as the primary external_id when present.
             # First verify compatibility with stored IDs, uniqueness constraints, and cross-feed deduplication.
             return FeedEntryPiece(
-                external_id=link,
+                external_id=EntryExternalId(link),
                 external_url=url,
                 document_url=piece.url,
                 data=data,

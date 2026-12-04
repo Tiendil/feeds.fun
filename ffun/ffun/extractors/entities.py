@@ -4,13 +4,14 @@ from typing import Annotated, NewType
 import pydantic
 
 from ffun.core.entities import BaseEntity
-from ffun.domain.entities import AbsoluteUrl
+from ffun.domain.entities import AbsoluteUrl, EntryExternalId
 from ffun.extractors.html import HtmlElement
 from ffun.library.entities import Reference
 
 ExtractionTag = NewType("ExtractionTag", str)
 LoadBudget = NewType("LoadBudget", int)
 PieceLimit = NewType("PieceLimit", int)
+XPath = NewType("XPath", str)
 _FeedMapping = Mapping[str, object]
 
 
@@ -53,7 +54,7 @@ class FeedChannelPiece(DataPiece):
 
 
 class _EntryPiece(DataPiece):
-    external_id: str
+    external_id: EntryExternalId
     # Keep the resolved URL intact until the builder filters self-references.
     external_url: Annotated[AbsoluteUrl, pydantic.StringConstraints(strip_whitespace=False)]
 
@@ -80,7 +81,7 @@ class FeedSiteUrlPiece(DataPiece):
 class EntryOrderPiece(DataPiece):
     """Record an entry's place in the order of the source document."""
 
-    external_id: str
+    external_id: EntryExternalId
 
 
 class EntryTitlePiece(_EntryPiece):

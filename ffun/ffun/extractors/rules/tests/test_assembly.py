@@ -1,7 +1,7 @@
 import pytest
 
 from ffun.core.utils import now
-from ffun.domain.entities import AbsoluteUrl
+from ffun.domain.entities import AbsoluteUrl, EntryExternalId
 from ffun.domain.urls import str_to_resource_url
 from ffun.extractors.builder import FeedBuilder
 from ffun.extractors.entities import (
@@ -45,8 +45,9 @@ class TestAddToFeed:
     @pytest.mark.asyncio
     async def test_apply__adds_entry_tags_for_the_external_id(self, feed_builder: FeedBuilder) -> None:
         url = AbsoluteUrl("https://news.example/stories/first")
-        feed_builder.get_or_create("/first", external_url=url).add_title("First article")
-        piece = EntryExternalTagsPiece(external_id="/first", external_url=url, external_tags={"city"})
+        external_id = EntryExternalId("/first")
+        feed_builder.get_or_create(external_id, external_url=url).add_title("First article")
+        piece = EntryExternalTagsPiece(external_id=external_id, external_url=url, external_tags={"city"})
 
         await AddToFeed().apply(piece, feed_builder)
 
@@ -56,9 +57,10 @@ class TestAddToFeed:
     @pytest.mark.asyncio
     async def test_apply__adds_entry_references_for_the_external_id(self, feed_builder: FeedBuilder) -> None:
         url = AbsoluteUrl("https://news.example/stories/first")
+        external_id = EntryExternalId("/first")
         reference = Reference(kind=ReferenceKind.page, url=AbsoluteUrl("https://news.example/related"))
-        feed_builder.get_or_create("/first", external_url=url).add_title("First article")
-        piece = EntryReferencesPiece(external_id="/first", external_url=url, references=[reference])
+        feed_builder.get_or_create(external_id, external_url=url).add_title("First article")
+        piece = EntryReferencesPiece(external_id=external_id, external_url=url, references=[reference])
 
         await AddToFeed().apply(piece, feed_builder)
 
@@ -68,7 +70,8 @@ class TestAddToFeed:
     @pytest.mark.asyncio
     async def test_apply__adds_an_entry_title_for_the_external_id(self, feed_builder: FeedBuilder) -> None:
         url = AbsoluteUrl("https://news.example/stories/first")
-        piece = EntryTitlePiece(external_id="/first", external_url=url, title="First article")
+        external_id = EntryExternalId("/first")
+        piece = EntryTitlePiece(external_id=external_id, external_url=url, title="First article")
 
         await AddToFeed().apply(piece, feed_builder)
         (entry,) = feed_builder.build().entries
@@ -80,8 +83,9 @@ class TestAddToFeed:
     @pytest.mark.asyncio
     async def test_apply__adds_an_entry_body_for_the_external_id(self, feed_builder: FeedBuilder) -> None:
         url = AbsoluteUrl("https://news.example/stories/first")
-        feed_builder.get_or_create("/first", external_url=url).add_title("First article")
-        piece = EntryBodyPiece(external_id="/first", external_url=url, body="<p>Latest reports</p>")
+        external_id = EntryExternalId("/first")
+        feed_builder.get_or_create(external_id, external_url=url).add_title("First article")
+        piece = EntryBodyPiece(external_id=external_id, external_url=url, body="<p>Latest reports</p>")
 
         await AddToFeed().apply(piece, feed_builder)
         (entry,) = feed_builder.build().entries
@@ -91,10 +95,11 @@ class TestAddToFeed:
     @pytest.mark.asyncio
     async def test_apply__adds_an_entry_publication_time_for_the_external_id(self, feed_builder: FeedBuilder) -> None:
         url = AbsoluteUrl("https://news.example/stories/first")
-        feed_builder.get_or_create("/first", external_url=url).add_title("First article")
+        external_id = EntryExternalId("/first")
+        feed_builder.get_or_create(external_id, external_url=url).add_title("First article")
         published_at = now()
 
-        piece = EntryPublishedAtPiece(external_id="/first", external_url=url, published_at=published_at)
+        piece = EntryPublishedAtPiece(external_id=external_id, external_url=url, published_at=published_at)
 
         await AddToFeed().apply(piece, feed_builder)
         (entry,) = feed_builder.build().entries
@@ -103,15 +108,16 @@ class TestAddToFeed:
 
     @pytest.mark.asyncio
     async def test_apply__combines_fields_with_the_same_id_across_urls(self, feed_builder: FeedBuilder) -> None:
+        external_id = EntryExternalId("/article")
         first_url = AbsoluteUrl("https://news.example/stories/first")
         later_url = AbsoluteUrl("https://news.example/stories/updated")
         rule = AddToFeed()
 
         await rule.apply(
-            EntryTitlePiece(external_id="/article", external_url=first_url, title="First article"), feed_builder
+            EntryTitlePiece(external_id=external_id, external_url=first_url, title="First article"), feed_builder
         )
         await rule.apply(
-            EntryBodyPiece(external_id="/article", external_url=later_url, body="<p>Latest reports</p>"), feed_builder
+            EntryBodyPiece(external_id=external_id, external_url=later_url, body="<p>Latest reports</p>"), feed_builder
         )
 
         (entry,) = feed_builder.build().entries
@@ -123,12 +129,14 @@ class TestAddToFeed:
     @pytest.mark.asyncio
     async def test_apply__records_feed_order_for_existing_entries(self, feed_builder: FeedBuilder) -> None:
         url = AbsoluteUrl("https://news.example/stories/repeated")
-        feed_builder.get_or_create("/second", external_url=url).add_title("Second")
-        feed_builder.get_or_create("/first", external_url=url).add_title("First")
+        first_id = EntryExternalId("/first")
+        second_id = EntryExternalId("/second")
+        feed_builder.get_or_create(second_id, external_url=url).add_title("Second")
+        feed_builder.get_or_create(first_id, external_url=url).add_title("First")
         rule = AddToFeed()
 
-        await rule.apply(EntryOrderPiece(external_id="/first"), feed_builder)
-        await rule.apply(EntryOrderPiece(external_id="/second"), feed_builder)
+        await rule.apply(EntryOrderPiece(external_id=first_id), feed_builder)
+        await rule.apply(EntryOrderPiece(external_id=second_id), feed_builder)
 
         assert [entry.external_id for entry in feed_builder.build().entries] == ["/first", "/second"]
 

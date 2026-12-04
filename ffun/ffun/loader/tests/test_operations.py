@@ -18,7 +18,7 @@ from ffun.core.tests.helpers import (
     assert_logs_levels,
 )
 from ffun.core.tests.helpers import capture_logs as capture_context_logs
-from ffun.domain.entities import AbsoluteUrl, FeedUrl, ResourceUrl, SourceUid, UrlUid
+from ffun.domain.entities import AbsoluteUrl, FeedUrl, SourceUid, UrlUid
 from ffun.domain.urls import str_to_absolute_url, str_to_resource_url
 from ffun.feeds.entities import FeedError
 from ffun.library.entities import Reference, ReferenceKind
@@ -38,10 +38,10 @@ from ffun.loader.operations import (
     update_proxy_states,
 )
 from ffun.loader.settings import Proxy
+from ffun.loader.tests import make
 from ffun.parsers.entities import EntryInfo, FeedInfo
-from ffun.parsers.tests.make import fake_entry_info
 
-_LEGACY_START = datetime.datetime(2026, 12, 3, 10, tzinfo=datetime.UTC)
+_LEGACY_START = datetime.datetime.now(datetime.UTC).replace(microsecond=0)
 _LEGACY_END = _LEGACY_START + datetime.timedelta(seconds=2)
 _EXTRACTOR_END = _LEGACY_END + datetime.timedelta(seconds=2)
 _OLDER = _LEGACY_START - datetime.timedelta(days=1)
@@ -50,24 +50,7 @@ _PARSE_TIMES = (_LEGACY_START, _LEGACY_END, _EXTRACTOR_END)
 
 @pytest.fixture()
 def legacy_feed() -> FeedInfo:
-    return FeedInfo(
-        url=FeedUrl(str_to_resource_url("https://example.com/feed")),
-        uid=UrlUid("example.com/feed"),
-        title="Articles",
-        description="A feed of articles",
-        site_url=AbsoluteUrl("https://example.com"),
-        entries=[
-            fake_entry_info(
-                external_id="/article",
-                external_url=AbsoluteUrl("https://example.com/article"),
-                title="Article",
-                body="Story",
-                external_tags={"news"},
-                published_at=_OLDER,
-                references=[],
-            )
-        ],
-    )
+    return make.fake_legacy_feed(published_at=_OLDER)
 
 
 class TestUpdateProxyStates:
@@ -250,9 +233,6 @@ class TestTmpFirstChangedEntryField:
         assert _tmp_first_changed_entry_field(legacy, extracted, _PARSE_TIMES) == "published_at"
 
 
-_FeedReports = list[tuple[ResourceUrl, dict[str, object]]]
-
-
 @pytest.fixture()
 def enable_parsers_comparison(mocker: MockerFixture) -> None:
     mocker.patch("ffun.loader.operations.settings.enable_parsers_comparison", True)
@@ -260,13 +240,8 @@ def enable_parsers_comparison(mocker: MockerFixture) -> None:
 
 class TestTmpCompareFeeds:
     @pytest.fixture()
-    def reports(self, mocker: MockerFixture, enable_parsers_comparison: None) -> _FeedReports:
-        reports: _FeedReports = []
-
-        def capture(url: ResourceUrl, details: dict[str, object]) -> None:
-            reports.append((url, details))
-
-        mocker.patch("ffun.loader.operations._tmp_report_feed_differences", side_effect=capture)
+    def reports(self, mocker: MockerFixture, enable_parsers_comparison: None) -> Mock:
+        reports: Mock = mocker.patch("ffun.loader.operations._tmp_report_feed_differences", return_value=None)
         return reports
 
     def test_skips_comparison_when_disabled(
@@ -279,7 +254,7 @@ class TestTmpCompareFeeds:
 
         capture_message.assert_not_called()
 
-    def test_reports_only_the_first_extractor_duplicate(self, legacy_feed: FeedInfo, reports: _FeedReports) -> None:
+    def test_reports_only_the_first_extractor_duplicate(self, legacy_feed: FeedInfo, reports: Mock) -> None:
         entry = legacy_feed.entries[0]
         later_duplicate = entry.replace(external_id="/a-repeat")
         extracted = legacy_feed.replace(
@@ -290,17 +265,17 @@ class TestTmpCompareFeeds:
 
         tmp_compare_feeds(legacy_feed, extracted)
 
-        assert reports == [(extracted.url, {"duplicate_entry_ids": [entry.external_id]})]
+        details: dict[str, object] = {"duplicate_entry_ids": [entry.external_id]}
+        reports.assert_called_once_with(extracted.url, details)
 
-    def test_reports_extractor_duplicates_when_outputs_match(
-        self, legacy_feed: FeedInfo, reports: _FeedReports
-    ) -> None:
+    def test_reports_extractor_duplicates_when_outputs_match(self, legacy_feed: FeedInfo, reports: Mock) -> None:
         entry = legacy_feed.entries[0]
         feed_with_repeats = legacy_feed.replace(entries=[entry, entry])
 
         tmp_compare_feeds(feed_with_repeats, feed_with_repeats)
 
-        assert reports == [(feed_with_repeats.url, {"duplicate_entry_ids": [entry.external_id]})]
+        details: dict[str, object] = {"duplicate_entry_ids": [entry.external_id]}
+        reports.assert_called_once_with(feed_with_repeats.url, details)
 
     @pytest.mark.parametrize(
         ("field", "replacement"),
@@ -315,7 +290,7 @@ class TestTmpCompareFeeds:
     def test_reports_a_changed_feed_field(
         self,
         legacy_feed: FeedInfo,
-        reports: _FeedReports,
+        reports: Mock,
         field: str,
         replacement: object,
     ) -> None:
@@ -323,11 +298,10 @@ class TestTmpCompareFeeds:
 
         tmp_compare_feeds(legacy_feed, extracted)
 
-        assert reports == [(legacy_feed.url, {"feed_fields": [field]})]
+        details: dict[str, object] = {"feed_fields": [field]}
+        reports.assert_called_once_with(legacy_feed.url, details)
 
-    def test_reports_the_first_feed_field_before_entry_differences(
-        self, legacy_feed: FeedInfo, reports: _FeedReports
-    ) -> None:
+    def test_reports_the_first_feed_field_before_entry_differences(self, legacy_feed: FeedInfo, reports: Mock) -> None:
         extracted = legacy_feed.replace(
             description="Different description",
             title="Different title",
@@ -336,7 +310,8 @@ class TestTmpCompareFeeds:
 
         tmp_compare_feeds(legacy_feed, extracted)
 
-        assert reports == [(legacy_feed.url, {"feed_fields": ["title"]})]
+        details: dict[str, object] = {"feed_fields": ["title"]}
+        reports.assert_called_once_with(legacy_feed.url, details)
 
     @pytest.mark.parametrize(
         ("field", "replacement"),
@@ -352,7 +327,7 @@ class TestTmpCompareFeeds:
     def test_reports_a_changed_field_for_a_matching_entry(
         self,
         legacy_feed: FeedInfo,
-        reports: _FeedReports,
+        reports: Mock,
         field: str,
         replacement: object,
     ) -> None:
@@ -361,10 +336,11 @@ class TestTmpCompareFeeds:
 
         tmp_compare_feeds(legacy_feed, extracted)
 
-        assert reports == [(legacy_feed.url, {"entry_fields": {changed.external_id: [field]}})]
+        details: dict[str, object] = {"entry_fields": {changed.external_id: [field]}}
+        reports.assert_called_once_with(legacy_feed.url, details)
 
     def test_reports_the_first_changed_field_in_the_first_changed_entry(
-        self, legacy_feed: FeedInfo, reports: _FeedReports
+        self, legacy_feed: FeedInfo, reports: Mock
     ) -> None:
         first = legacy_feed.entries[0]
         second = first.replace(external_id="/second")
@@ -375,10 +351,11 @@ class TestTmpCompareFeeds:
 
         tmp_compare_feeds(legacy, extracted)
 
-        assert reports == [(legacy_feed.url, {"entry_fields": {first.external_id: ["title"]}})]
+        details: dict[str, object] = {"entry_fields": {first.external_id: ["title"]}}
+        reports.assert_called_once_with(legacy_feed.url, details)
 
     def test_prefers_the_missing_legacy_entry_when_both_ids_are_unmatched(
-        self, legacy_feed: FeedInfo, reports: _FeedReports
+        self, legacy_feed: FeedInfo, reports: Mock
     ) -> None:
         original = legacy_feed.entries[0]
         old_only = original.replace(external_id="/legacy-only")
@@ -388,18 +365,20 @@ class TestTmpCompareFeeds:
 
         tmp_compare_feeds(legacy, extracted)
 
-        assert reports == [(legacy_feed.url, {"missing_entry_ids": [old_only.external_id]})]
+        details: dict[str, object] = {"missing_entry_ids": [old_only.external_id]}
+        reports.assert_called_once_with(legacy_feed.url, details)
 
-    def test_reports_an_extra_entry(self, legacy_feed: FeedInfo, reports: _FeedReports) -> None:
+    def test_reports_an_extra_entry(self, legacy_feed: FeedInfo, reports: Mock) -> None:
         first = legacy_feed.entries[0]
         extra = first.replace(external_id="/extractor-only")
         extracted = legacy_feed.replace(entries=[first, extra])
 
         tmp_compare_feeds(legacy_feed, extracted)
 
-        assert reports == [(legacy_feed.url, {"extra_entry_ids": [extra.external_id]})]
+        details: dict[str, object] = {"extra_entry_ids": [extra.external_id]}
+        reports.assert_called_once_with(legacy_feed.url, details)
 
-    def test_reports_changed_order_for_shared_ids(self, legacy_feed: FeedInfo, reports: _FeedReports) -> None:
+    def test_reports_changed_order_for_shared_ids(self, legacy_feed: FeedInfo, reports: Mock) -> None:
         first = legacy_feed.entries[0]
         second = first.replace(external_id="/second")
         legacy = legacy_feed.replace(entries=[first, second])
@@ -407,13 +386,14 @@ class TestTmpCompareFeeds:
 
         tmp_compare_feeds(legacy, extracted)
 
-        assert reports == [(legacy_feed.url, {"reordered_entry_ids": [first.external_id]})]
+        details: dict[str, object] = {"reordered_entry_ids": [first.external_id]}
+        reports.assert_called_once_with(legacy_feed.url, details)
 
     @pytest.mark.parametrize("legacy_has_feed", [False, True])
     def test_reports_when_only_one_parser_produces_a_feed(
         self,
         legacy_feed: FeedInfo,
-        reports: _FeedReports,
+        reports: Mock,
         legacy_has_feed: bool,
     ) -> None:
         legacy = legacy_feed if legacy_has_feed else None
@@ -421,15 +401,14 @@ class TestTmpCompareFeeds:
 
         tmp_compare_feeds(legacy, extracted)
 
-        assert reports == [
-            (legacy_feed.url, {"legacy_has_feed": legacy_has_feed, "extractor_has_feed": not legacy_has_feed})
-        ]
+        details: dict[str, object] = {"legacy_has_feed": legacy_has_feed, "extractor_has_feed": not legacy_has_feed}
+        reports.assert_called_once_with(legacy_feed.url, details)
 
-    def test_does_not_report_when_the_results_match(self, legacy_feed: FeedInfo, reports: _FeedReports) -> None:
+    def test_does_not_report_when_the_results_match(self, legacy_feed: FeedInfo, reports: Mock) -> None:
         tmp_compare_feeds(legacy_feed, legacy_feed)
         tmp_compare_feeds(None, None)
 
-        assert reports == []
+        reports.assert_not_called()
 
 
 @pytest.fixture()

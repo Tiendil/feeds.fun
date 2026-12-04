@@ -3,10 +3,17 @@ from abc import abstractmethod
 from collections.abc import Iterable
 
 from ffun.core import logging
-from ffun.domain.entities import AbsoluteUrl, UnknownUrl
+from ffun.domain.entities import AbsoluteUrl, EntryExternalId, UnknownUrl
 from ffun.domain.urls import adjust_external_url
 from ffun.extractors import html
-from ffun.extractors.entities import DataPiece, EntryBodyPiece, EntryPublishedAtPiece, EntryTitlePiece, HtmlPiece
+from ffun.extractors.entities import (
+    DataPiece,
+    EntryBodyPiece,
+    EntryPublishedAtPiece,
+    EntryTitlePiece,
+    HtmlPiece,
+    XPath,
+)
 from ffun.extractors.rules.base import HtmlRule
 
 logger = logging.get_module_logger()
@@ -15,7 +22,7 @@ logger = logging.get_module_logger()
 class EntryFieldRule(HtmlRule):
     """Resolve the entry URL before extracting its field."""
 
-    url_xpath: str | None = None
+    url_xpath: XPath | None = None
 
     def transform(self, piece: HtmlPiece) -> Iterable[DataPiece]:
         url = self.entry_url(piece)
@@ -46,7 +53,7 @@ class ExtractEntryTitle(EntryFieldRule):
         if title is None:
             return None
         return EntryTitlePiece(
-            external_id=url,
+            external_id=EntryExternalId(url),
             external_url=url,
             title=title,
             tags=self.output_tags,
@@ -60,7 +67,11 @@ class ExtractEntryBody(EntryFieldRule):
         if body is None:
             return None
         return EntryBodyPiece(
-            external_id=url, external_url=url, body=body, tags=self.output_tags, remaining_loads=piece.remaining_loads
+            external_id=EntryExternalId(url),
+            external_url=url,
+            body=body,
+            tags=self.output_tags,
+            remaining_loads=piece.remaining_loads,
         )
 
 
@@ -79,7 +90,7 @@ class ExtractEntryPublishedAt(EntryFieldRule):
         if timestamp.tzinfo is None:
             timestamp = timestamp.replace(tzinfo=datetime.timezone.utc)
         return EntryPublishedAtPiece(
-            external_id=url,
+            external_id=EntryExternalId(url),
             external_url=url,
             published_at=timestamp,
             tags=self.output_tags,

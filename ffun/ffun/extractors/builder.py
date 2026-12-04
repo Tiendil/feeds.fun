@@ -4,7 +4,7 @@ from itertools import chain
 
 from ffun.core import logging
 from ffun.core.utils import zero_timestamp
-from ffun.domain.entities import AbsoluteUrl, FeedUrl, ResourceUrl, SourceUid
+from ffun.domain.entities import AbsoluteUrl, EntryExternalId, FeedUrl, ResourceUrl, SourceUid
 from ffun.domain.urls import url_to_source_uid, url_to_uid
 from ffun.extractors import errors
 from ffun.integrations.domain import get_integration
@@ -29,7 +29,9 @@ class EntryBuilder:
         "_references",
     )
 
-    def __init__(self, external_id: str, *, external_url: AbsoluteUrl, source: SourceUid | None = None) -> None:
+    def __init__(
+        self, external_id: EntryExternalId, *, external_url: AbsoluteUrl, source: SourceUid | None = None
+    ) -> None:
         self._external_id = external_id
         self.external_url = external_url
         self._source = source
@@ -94,8 +96,8 @@ class FeedBuilder:
         self._title: str | None = None
         self._description: str | None = None
         self._site_url: AbsoluteUrl | None = None
-        self._entries: dict[str, EntryBuilder] = {}
-        self._feed_entry_order: dict[str, None] = {}
+        self._entries: dict[EntryExternalId, EntryBuilder] = {}
+        self._feed_entry_order: dict[EntryExternalId, None] = {}
 
     def add_title(self, title: str) -> None:
         if self._title is None:
@@ -109,13 +111,13 @@ class FeedBuilder:
         if self._site_url is None:
             self._site_url = site_url
 
-    def record_feed_entry(self, external_id: str) -> None:
+    def record_feed_entry(self, external_id: EntryExternalId) -> None:
         """Keep the document order of successfully extracted feed entries."""
-        self._feed_entry_order[external_id.strip()] = None
+        self._feed_entry_order[EntryExternalId(external_id.strip())] = None
 
-    def get_or_create(self, external_id: str, *, external_url: AbsoluteUrl) -> EntryBuilder:
+    def get_or_create(self, external_id: EntryExternalId, *, external_url: AbsoluteUrl) -> EntryBuilder:
         """Return the builder for this ID, keeping the first destination URL."""
-        external_id = external_id.strip()
+        external_id = EntryExternalId(external_id.strip())
         entry = self._entries.get(external_id)
         if entry is None:
             entry = EntryBuilder(external_id, external_url=external_url, source=self._source)
@@ -139,8 +141,11 @@ class FeedBuilder:
             try:
                 entry = builder.build()
             except Exception:
-                logger.exception(
-                    "error_while_building_feed_entry", entry_url=builder.external_url, source=self._source
+                logger.warning(
+                    "error_while_building_feed_entry",
+                    entry_url=builder.external_url,
+                    source=self._source,
+                    exc_info=True,
                 )
                 continue
             if entry is not None:

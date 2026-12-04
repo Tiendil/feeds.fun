@@ -444,7 +444,8 @@ async def parse_content(content: str, original_url: ResourceUrl, source: SourceU
         logger.exception("error_while_parsing_feed")
         raise errors.LoadError(feed_error_code=FeedError.parsing_format_error) from e
 
-    # TODO: Remove this comparison when the extractor becomes the loader's primary parser.
+    # TODO: Check that the extractor produces the same feed data as the legacy parser before switching.
+    # Remove this comparison when the extractor becomes the loader's primary parser.
     try:
         from ffun.extractors.domain import extract_feed
 

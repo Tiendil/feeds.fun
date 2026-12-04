@@ -1,7 +1,8 @@
+from ffun.domain.entities import AbsoluteUrl, EntryExternalId, ResourceUrl, SourceUid
 from ffun.domain.urls import str_to_absolute_url, str_to_resource_url
 from ffun.extractors import html
-from ffun.extractors.domain import Extractor, FeedBuilder
-from ffun.extractors.entities import ExtractionTag, HtmlPiece, LoadBudget
+from ffun.extractors.domain import EntryBuilder, Extractor, FeedBuilder
+from ffun.extractors.entities import ExtractionTag, HtmlPiece, LoadBudget, XPath
 from ffun.extractors.rules.assembly import AddToFeed
 from ffun.extractors.rules.entry_fields import ExtractEntryTitle
 from ffun.extractors.rules.html import ExtractUrls, ParseHtml
@@ -12,8 +13,14 @@ def tags(*values: str) -> frozenset[ExtractionTag]:
     return frozenset(ExtractionTag(value) for value in values)
 
 
-def feed_builder() -> FeedBuilder:
-    return FeedBuilder(str_to_resource_url("https://news.example/digest/index.html"))
+def entry_builder(
+    external_id: EntryExternalId, *, external_url: AbsoluteUrl, source: SourceUid | None = None
+) -> EntryBuilder:
+    return EntryBuilder(external_id, external_url=external_url, source=source)
+
+
+def feed_builder(url: ResourceUrl = str_to_resource_url("https://news.example/digest/index.html")) -> FeedBuilder:
+    return FeedBuilder(url)
 
 
 def article_piece() -> HtmlPiece:
@@ -43,8 +50,8 @@ def linked_page_extractor() -> Extractor:
         rules=[
             LoadUrl(required_tags=crawl_tags, output_tags=crawl_tags),
             ParseHtml(required_tags=crawl_tags, output_tags=crawl_tags),
-            ExtractUrls(required_tags=crawl_tags, output_tags=crawl_tags, xpath="//a/@href"),
-            ExtractEntryTitle(required_tags=crawl_tags, output_tags=entry_tags, xpath="//article/h1"),
+            ExtractUrls(required_tags=crawl_tags, output_tags=crawl_tags, xpath=XPath("//a/@href")),
+            ExtractEntryTitle(required_tags=crawl_tags, output_tags=entry_tags, xpath=XPath("//article/h1")),
             AddToFeed(required_tags=entry_tags),
         ]
     )

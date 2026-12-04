@@ -6,16 +6,17 @@ from pytest_mock import MockerFixture
 
 from ffun.core.tests.helpers import assert_logs, assert_logs_has_record, capture_logs
 from ffun.core.utils import now, zero_timestamp
-from ffun.domain.entities import AbsoluteUrl, FeedUrl, SourceUid
+from ffun.domain.entities import AbsoluteUrl, EntryExternalId, FeedUrl, SourceUid
 from ffun.domain.urls import str_to_resource_url, url_to_uid
 from ffun.extractors.domain import EntryBuilder, FeedBuilder
 from ffun.extractors.errors import InvalidEntryPublicationTime
+from ffun.extractors.tests import make
 from ffun.integrations.tests.helpers import FakeIntegration
 from ffun.library.entities import Reference, ReferenceKind
 from ffun.parsers.entities import EntryInfo, FeedInfo
 
 _FEED_URL = str_to_resource_url("https://news.example/articles")
-_ENTRY_ID = "/first"
+_ENTRY_ID = EntryExternalId("/first")
 _ENTRY_URL = AbsoluteUrl("https://news.example/articles/first")
 _SOURCE = SourceUid("source.example")
 
@@ -23,7 +24,7 @@ _SOURCE = SourceUid("source.example")
 class TestEntryBuilder:
     @pytest.fixture()
     def entry_builder(self) -> EntryBuilder:
-        return EntryBuilder(_ENTRY_ID, external_url=_ENTRY_URL, source=_SOURCE)
+        return make.entry_builder(_ENTRY_ID, external_url=_ENTRY_URL, source=_SOURCE)
 
     @pytest.mark.parametrize("first", ["First title", ""])
     def test_add_title__keeps_the_first_value(self, entry_builder: EntryBuilder, first: str) -> None:
@@ -69,9 +70,9 @@ class TestEntryBuilder:
 
         assert entry_builder.published_at is None
 
-    @pytest.mark.parametrize("external_id", ["", "/provided-id"])
-    def test_build__preserves_the_supplied_external_id(self, external_id: str) -> None:
-        entry_builder = EntryBuilder(external_id, external_url=_ENTRY_URL)
+    @pytest.mark.parametrize("external_id", [EntryExternalId(""), EntryExternalId("/provided-id")])
+    def test_build__preserves_the_supplied_external_id(self, external_id: EntryExternalId) -> None:
+        entry_builder = make.entry_builder(external_id, external_url=_ENTRY_URL)
         entry_builder.add_title("City news")
 
         entry = entry_builder.build()
@@ -190,7 +191,7 @@ class TestEntryBuilder:
 class TestFeedBuilder:
     @pytest.fixture()
     def builder(self) -> FeedBuilder:
-        return FeedBuilder(_FEED_URL)
+        return make.feed_builder(_FEED_URL)
 
     @pytest.mark.parametrize("first", ["City news", ""])
     def test_add_title__keeps_the_first_value(self, builder: FeedBuilder, first: str) -> None:
@@ -221,7 +222,7 @@ class TestFeedBuilder:
 
     def test_get_or_create__returns_distinct_builders_for_different_ids_at_one_url(self, builder: FeedBuilder) -> None:
         first = builder.get_or_create(_ENTRY_ID, external_url=_ENTRY_URL)
-        second = builder.get_or_create("/other-id", external_url=_ENTRY_URL)
+        second = builder.get_or_create(EntryExternalId("/other-id"), external_url=_ENTRY_URL)
 
         assert first is not second
 
@@ -249,7 +250,7 @@ class TestFeedBuilder:
         broken.add_title("Broken")
         broken.add_references([broken_reference])
         kept_url = AbsoluteUrl("https://news.example/articles/second")
-        builder.get_or_create("/second", external_url=kept_url).add_title("Kept")
+        builder.get_or_create(EntryExternalId("/second"), external_url=kept_url).add_title("Kept")
 
         def merge_references(references: Iterable[Reference]) -> list[Reference]:
             collected = list(references)
@@ -264,7 +265,13 @@ class TestFeedBuilder:
 
         assert [entry.external_url for entry in feed.entries] == [kept_url]
         assert_logs(logs, error_while_building_feed_entry=1)
-        assert_logs_has_record(logs, "error_while_building_feed_entry", entry_url=_ENTRY_URL, source="news.example")
+        assert_logs_has_record(
+            logs,
+            "error_while_building_feed_entry",
+            entry_url=_ENTRY_URL,
+            source="news.example",
+            log_level="warning",
+        )
 
     def test_build__keeps_other_entries_when_integration_raises(
         self, mocker: MockerFixture, builder: FeedBuilder
@@ -273,7 +280,7 @@ class TestFeedBuilder:
         mocker.patch("ffun.integrations.domain.settings.integrations", [integration])
         builder.get_or_create(_ENTRY_ID, external_url=_ENTRY_URL).add_title("Broken")
         kept_url = AbsoluteUrl("https://news.example/articles/second")
-        builder.get_or_create("/second", external_url=kept_url).add_title("Kept")
+        builder.get_or_create(EntryExternalId("/second"), external_url=kept_url).add_title("Kept")
 
         def postprocess(plugin: object, entry: EntryInfo) -> EntryInfo:
             if entry.external_url == _ENTRY_URL:
@@ -289,22 +296,30 @@ class TestFeedBuilder:
 
         assert [entry.external_url for entry in feed.entries] == [kept_url]
         assert_logs(logs, error_while_building_feed_entry=1)
-        assert_logs_has_record(logs, "error_while_building_feed_entry", entry_url=_ENTRY_URL, source="news.example")
+        assert_logs_has_record(
+            logs,
+            "error_while_building_feed_entry",
+            entry_url=_ENTRY_URL,
+            source="news.example",
+            log_level="warning",
+        )
 
     def test_record_feed_entry__keeps_feed_order_after_builders_already_exist(self, builder: FeedBuilder) -> None:
+        earlier_id = EntryExternalId("/earlier")
+        newer_id = EntryExternalId("/newer")
         earlier = AbsoluteUrl("https://news.example/articles/earlier")
         newer = AbsoluteUrl("https://news.example/articles/newer")
         newer_date = now()
-        newer_entry = builder.get_or_create("/newer", external_url=newer)
+        newer_entry = builder.get_or_create(newer_id, external_url=newer)
         newer_entry.add_title("Newer")
         newer_entry.add_published_at(newer_date)
-        earlier_entry = builder.get_or_create("/earlier", external_url=earlier)
+        earlier_entry = builder.get_or_create(earlier_id, external_url=earlier)
         earlier_entry.add_title("Earlier")
         earlier_entry.add_published_at(newer_date - datetime.timedelta(days=1))
 
-        builder.record_feed_entry("/earlier")
-        builder.record_feed_entry("/newer")
-        builder.record_feed_entry("/earlier")
+        builder.record_feed_entry(earlier_id)
+        builder.record_feed_entry(newer_id)
+        builder.record_feed_entry(earlier_id)
 
         assert [entry.external_id for entry in builder.build().entries] == ["/earlier", "/newer"]
 
@@ -312,10 +327,10 @@ class TestFeedBuilder:
         earlier = AbsoluteUrl("https://news.example/articles/earlier")
         newer = AbsoluteUrl("https://news.example/articles/newer")
         newer_date = now()
-        earlier_entry = builder.get_or_create("/earlier", external_url=earlier)
+        earlier_entry = builder.get_or_create(EntryExternalId("/earlier"), external_url=earlier)
         earlier_entry.add_title("Earlier")
         earlier_entry.add_published_at(newer_date - datetime.timedelta(days=1))
-        newer_entry = builder.get_or_create("/newer", external_url=newer)
+        newer_entry = builder.get_or_create(EntryExternalId("/newer"), external_url=newer)
         newer_entry.add_title("Newer")
         newer_entry.add_published_at(newer_date)
 
@@ -324,7 +339,7 @@ class TestFeedBuilder:
     def test_build__places_undated_entries_after_pre_epoch_dated_entries(self, builder: FeedBuilder) -> None:
         earlier = AbsoluteUrl("https://news.example/articles/earlier")
         builder.get_or_create(_ENTRY_ID, external_url=_ENTRY_URL).add_title("Undated")
-        earlier_entry = builder.get_or_create("/earlier", external_url=earlier)
+        earlier_entry = builder.get_or_create(EntryExternalId("/earlier"), external_url=earlier)
         earlier_entry.add_title("Earlier")
         earlier_entry.add_published_at(zero_timestamp() - datetime.timedelta(days=1))
 

@@ -10,7 +10,7 @@ from pytest_mock import MockerFixture
 
 from ffun.core import utils
 from ffun.core.tests.helpers import assert_logs, capture_logs
-from ffun.domain.entities import AbsoluteUrl, ResourceUrl, SourceUid, UnknownUrl
+from ffun.domain.entities import AbsoluteUrl, EntryExternalId, ResourceUrl, SourceUid, UnknownUrl
 from ffun.domain.urls import adjust_external_url, str_to_resource_url
 from ffun.extractors.domain import Extractor, FeedBuilder, extract_feed
 from ffun.extractors.entities import (
@@ -56,7 +56,7 @@ def entry_piece(feed_url: ResourceUrl) -> FeedEntryPiece:
     return FeedEntryPiece(
         external_url=AbsoluteUrl("https://example.com/news"),
         document_url=feed_url,
-        external_id="/news",
+        external_id=EntryExternalId("/news"),
         data={},
         tags=make.tags("entry"),
         remaining_loads=LoadBudget(2),
@@ -340,7 +340,7 @@ class TestSelectFeedEntries:
         assert selected == FeedEntryPiece(
             external_url=AbsoluteUrl("https://example.com/news"),
             document_url=channel_piece.url,
-            external_id="/news",
+            external_id=EntryExternalId("/news"),
             data=data,
             tags=tags,
             remaining_loads=LoadBudget(2),
@@ -912,8 +912,12 @@ class TestChannelRules:
         channel = channel_piece.replace(entries=[{"link": "/one", "title": "One"}, {"link": "/two", "title": "Two"}])
         older = AbsoluteUrl("https://example.com/older")
         newer = AbsoluteUrl("https://example.com/newer")
+        older_id = EntryExternalId(older)
+        newer_id = EntryExternalId(newer)
         second_title = EntryTitlePiece(
-            external_id="/two", external_url=AbsoluteUrl("https://example.com/two"), title="Supplied second title"
+            external_id=EntryExternalId("/two"),
+            external_url=AbsoluteUrl("https://example.com/two"),
+            title="Supplied second title",
         )
         extractor = Extractor(feed_rules.channel_rules())
 
@@ -921,15 +925,15 @@ class TestChannelRules:
             feed_url,
             [
                 second_title,
-                EntryTitlePiece(external_id=older, external_url=older, title="Older"),
+                EntryTitlePiece(external_id=older_id, external_url=older, title="Older"),
                 EntryPublishedAtPiece(
-                    external_id=older,
+                    external_id=older_id,
                     external_url=older,
                     published_at=datetime.datetime(2023, 1, 1, tzinfo=datetime.UTC),
                 ),
-                EntryTitlePiece(external_id=newer, external_url=newer, title="Newer"),
+                EntryTitlePiece(external_id=newer_id, external_url=newer, title="Newer"),
                 EntryPublishedAtPiece(
-                    external_id=newer,
+                    external_id=newer_id,
                     external_url=newer,
                     published_at=datetime.datetime(2024, 1, 1, tzinfo=datetime.UTC),
                 ),
@@ -979,7 +983,12 @@ class TestFeedRuleComposition:
             feed_url,
             [
                 ContentPiece(url=feed_url, content=content, tags=loaded),
-                EntryTitlePiece(external_id="/news", external_url=entry_url, title="Alternate title", tags=selected),
+                EntryTitlePiece(
+                    external_id=EntryExternalId("/news"),
+                    external_url=entry_url,
+                    title="Alternate title",
+                    tags=selected,
+                ),
             ],
         )
 
@@ -1008,7 +1017,9 @@ class TestFeedRuleComposition:
             ]
         )
         preassembled_title = EntryTitlePiece(
-            external_id="/second", external_url=AbsoluteUrl("https://example.com/second"), title="Supplied title"
+            external_id=EntryExternalId("/second"),
+            external_url=AbsoluteUrl("https://example.com/second"),
+            title="Supplied title",
         )
         tags = make.tags("fields")
         extractor = Extractor(

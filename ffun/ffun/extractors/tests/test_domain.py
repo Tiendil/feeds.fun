@@ -8,7 +8,7 @@ from respx.models import Call
 from respx.router import MockRouter
 
 from ffun.core.utils import now
-from ffun.domain.entities import AbsoluteUrl, SourceUid
+from ffun.domain.entities import AbsoluteUrl, EntryExternalId, SourceUid
 from ffun.domain.urls import str_to_resource_url, to_resource_url
 from ffun.extractors.domain import Extractor, FeedBuilder
 from ffun.extractors.entities import (
@@ -19,6 +19,7 @@ from ffun.extractors.entities import (
     LoadBudget,
     PieceLimit,
     UrlPiece,
+    XPath,
 )
 from ffun.extractors.errors import InvalidPieceLimit, PieceLimitExceeded, SkipPiece
 from ffun.extractors.rules.assembly import AddToFeed
@@ -69,13 +70,13 @@ class TestExtractor:
                 ExtractFeedTitle(
                     required_tags=html_tags,
                     output_tags=metadata_tags,
-                    xpath="normalize-space(//h1)",
+                    xpath=XPath("normalize-space(//h1)"),
                 ),
-                ExtractFeedDescription(required_tags=html_tags, output_tags=metadata_tags, xpath="//p"),
+                ExtractFeedDescription(required_tags=html_tags, output_tags=metadata_tags, xpath=XPath("//p")),
                 ExtractFeedSiteUrl(
                     required_tags=html_tags,
                     output_tags=metadata_tags,
-                    xpath="//link[@rel='home']/@href",
+                    xpath=XPath("//link[@rel='home']/@href"),
                 ),
                 AddToFeed(required_tags=metadata_tags),
             ]
@@ -124,7 +125,7 @@ class TestExtractor:
             rules=[
                 ParseHtml(output_tags=parsed),
                 SkipContent(required_tags=discard),
-                ExtractFeedTitle(required_tags=parsed, output_tags=frozenset(), xpath="//h1"),
+                ExtractFeedTitle(required_tags=parsed, output_tags=frozenset(), xpath=XPath("//h1")),
                 AddToFeed(),
             ]
         )
@@ -166,7 +167,7 @@ class TestExtractor:
         mocker.patch("ffun.integrations.domain.settings.integrations", [integration])
         feed_url = str_to_resource_url("https://news.example/articles")
         entry_url = AbsoluteUrl("https://different.example/first")
-        piece = EntryTitlePiece(external_id="/first", external_url=entry_url, title="First article")
+        piece = EntryTitlePiece(external_id=EntryExternalId("/first"), external_url=entry_url, title="First article")
 
         feed = await Extractor(rules=[AddToFeed()]).extract(feed_url, [piece], source=source)
 
@@ -182,7 +183,7 @@ class TestExtractor:
         published_at = now()
         document_tags = make.tags("document")
         entry_tags = make.tags("entry")
-        entry_url_xpath = "//a[@rel='entry']/@href"
+        entry_url_xpath = XPath("//a[@rel='entry']/@href")
         extractor = Extractor(
             rules=[
                 ParseHtml(output_tags=document_tags),
@@ -190,15 +191,15 @@ class TestExtractor:
                     required_tags=document_tags,
                     output_tags=entry_tags,
                     url_xpath=entry_url_xpath,
-                    xpath="normalize-space(//p)",
+                    xpath=XPath("normalize-space(//p)"),
                 ),
                 ExtractEntryPublishedAt(
                     required_tags=document_tags,
                     output_tags=entry_tags,
                     url_xpath=entry_url_xpath,
-                    xpath="//time/@datetime",
+                    xpath=XPath("//time/@datetime"),
                 ),
-                ExtractEntryTitle(required_tags=document_tags, output_tags=entry_tags, xpath="//main/h1"),
+                ExtractEntryTitle(required_tags=document_tags, output_tags=entry_tags, xpath=XPath("//main/h1")),
                 AddToFeed(required_tags=entry_tags),
             ]
         )
@@ -280,7 +281,7 @@ class TestExtractor:
         extractor = Extractor(
             rules=[
                 ParseHtml(output_tags=tags),
-                ExtractEntryTitle(output_tags=tags, xpath="//h1", url_xpath="//a/@href"),
+                ExtractEntryTitle(output_tags=tags, xpath=XPath("//h1"), url_xpath=XPath("//a/@href")),
                 AddToFeed(),
             ]
         )
@@ -307,7 +308,7 @@ class TestExtractor:
             rules=[
                 LoadUrl(required_tags=url_tags, output_tags=content_tags),
                 ParseHtml(required_tags=content_tags, output_tags=document_tags),
-                ExtractFeedTitle(required_tags=document_tags, output_tags=metadata_tags, xpath="//title"),
+                ExtractFeedTitle(required_tags=document_tags, output_tags=metadata_tags, xpath=XPath("//title")),
                 AddToFeed(required_tags=metadata_tags),
             ]
         )
@@ -327,9 +328,9 @@ class TestExtractor:
         extractor = Extractor(
             rules=[
                 ParseHtml(output_tags=document_tags),
-                ExtractHtml(required_tags=document_tags, output_tags=outer_tags, xpath="//body/div"),
-                ExtractHtml(required_tags=outer_tags, output_tags=inner_tags, xpath="./div"),
-                ExtractHtml(required_tags=inner_tags, output_tags=outer_tags, xpath="./div"),
+                ExtractHtml(required_tags=document_tags, output_tags=outer_tags, xpath=XPath("//body/div")),
+                ExtractHtml(required_tags=outer_tags, output_tags=inner_tags, xpath=XPath("./div")),
+                ExtractHtml(required_tags=inner_tags, output_tags=outer_tags, xpath=XPath("./div")),
             ],
             max_pieces=PieceLimit(4),
         )
@@ -354,18 +355,20 @@ class TestExtractor:
         card_tags = make.tags("card")
         clean_tags = make.tags("clean")
         result_tags = make.tags("result")
-        entry_url_xpath = "./a/@href"
+        entry_url_xpath = XPath("./a/@href")
         extractor = Extractor(
             rules=[
                 ParseHtml(required_tags=page_tags, output_tags=document_tags),
-                ExtractHtml(required_tags=document_tags, output_tags=card_tags, xpath="//main/article"),
-                RemoveHtml(required_tags=card_tags, output_tags=clean_tags, xpath="./p/span[@class='housekeeping']"),
-                ExtractFeedTitle(required_tags=card_tags, output_tags=result_tags, xpath="./p/span"),
+                ExtractHtml(required_tags=document_tags, output_tags=card_tags, xpath=XPath("//main/article")),
+                RemoveHtml(
+                    required_tags=card_tags, output_tags=clean_tags, xpath=XPath("./p/span[@class='housekeeping']")
+                ),
+                ExtractFeedTitle(required_tags=card_tags, output_tags=result_tags, xpath=XPath("./p/span")),
                 ExtractEntryTitle(
-                    required_tags=clean_tags, output_tags=result_tags, url_xpath=entry_url_xpath, xpath="./h2"
+                    required_tags=clean_tags, output_tags=result_tags, url_xpath=entry_url_xpath, xpath=XPath("./h2")
                 ),
                 ExtractEntryBody(
-                    required_tags=clean_tags, output_tags=result_tags, url_xpath=entry_url_xpath, xpath="./p"
+                    required_tags=clean_tags, output_tags=result_tags, url_xpath=entry_url_xpath, xpath=XPath("./p")
                 ),
                 AddToFeed(required_tags=result_tags),
             ]

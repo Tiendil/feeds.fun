@@ -4,7 +4,7 @@ from typing import ClassVar
 
 from ffun.core.entities import BaseEntity
 from ffun.extractors.builder import FeedBuilder
-from ffun.extractors.entities import DataPiece, ExtractionTag, HtmlPiece
+from ffun.extractors.entities import DataPiece, ExtractionTag, HtmlPiece, XPath
 
 
 class ExtractionRule(BaseEntity, ABC):
@@ -34,7 +34,7 @@ class HtmlRule(TransformRule):
     """A base for rules that select or transform HTML pieces using XPath."""
 
     input_type = HtmlPiece
-    xpath: str
+    xpath: XPath
 
     async def apply(self, piece: DataPiece, feed: FeedBuilder) -> Iterable[DataPiece]:
         assert isinstance(piece, HtmlPiece)

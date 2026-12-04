@@ -2,7 +2,7 @@ import pytest
 
 from ffun.domain.entities import AbsoluteUrl
 from ffun.extractors.builder import FeedBuilder
-from ffun.extractors.entities import ContentPiece, FeedTitlePiece, HtmlPiece, LoadBudget, UrlPiece
+from ffun.extractors.entities import ContentPiece, FeedTitlePiece, HtmlPiece, LoadBudget, UrlPiece, XPath
 from ffun.extractors.rules.base import ExtractionRule, HtmlRule
 from ffun.extractors.rules.feed_fields import ExtractFeedTitle
 from ffun.extractors.tests import make
@@ -36,7 +36,7 @@ class TestHtmlRule:
     async def test_apply__returns_the_transformation_output(
         self, article_piece: HtmlPiece, feed_builder: FeedBuilder
     ) -> None:
-        rule: HtmlRule = ExtractFeedTitle(output_tags=frozenset(), xpath="(//h1)[1]")
+        rule: HtmlRule = ExtractFeedTitle(output_tags=frozenset(), xpath=XPath("(//h1)[1]"))
 
         assert list(await rule.apply(article_piece, feed_builder)) == [
             FeedTitlePiece(title="First article", remaining_loads=LoadBudget(2))
