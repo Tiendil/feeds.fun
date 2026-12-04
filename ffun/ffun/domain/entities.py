@@ -49,6 +49,7 @@ BenefitTransactionId = NewType("BenefitTransactionId", uuid.UUID)
 SubscriptionId = NewType("SubscriptionId", uuid.UUID)
 OneTimePurchaseId = NewType("OneTimePurchaseId", uuid.UUID)
 EntryId = NewType("EntryId", uuid.UUID)
+EntryExternalId = NewType("EntryExternalId", str)
 FeedId = NewType("FeedId", uuid.UUID)
 CollectionId = NewType("CollectionId", uuid.UUID)
 CollectionSlug = NewType("CollectionSlug", str)
@@ -63,12 +64,13 @@ Days = NewType("Days", int)
 
 # URL types for better normalization control in code
 # conversion schemas:
-# UnknownUrl -> AbsoluteUrl -> FeedUrl
-# AbsoluteUrl + RelativeUrl -> AbsoluteUrl -> FeedUrl
+# UnknownUrl -> AbsoluteUrl -> ResourceUrl
+# AbsoluteUrl + RelativeUrl -> AbsoluteUrl -> ResourceUrl
 UnknownUrl = NewType("UnknownUrl", str)  # URL from external source, we know nothing about it
 AbsoluteUrl = NewType("AbsoluteUrl", str)  # Normalized and fixed absolute URL, always starts with scheme or //
 RelativeUrl = NewType("RelativeUrl", str)  # not normalized relative URL
-FeedUrl = NewType("FeedUrl", str)
+ResourceUrl = NewType("ResourceUrl", AbsoluteUrl)  # The whole resource, including its query
+FeedUrl = NewType("FeedUrl", ResourceUrl)  # A resource designated as a feed source
 
 UrlUid = NewType("UrlUid", str)  # uid that was built from URL
 SourceUid = NewType("SourceUid", str)  # uid that was built from URL

@@ -6,7 +6,7 @@ from ffun.core.postgresql import ExecuteType, run_in_transaction
 from ffun.domain import urls as d_urls
 from ffun.domain.entities import EntryId, FeedId, UnknownUrl
 from ffun.feeds import domain as f_domain
-from ffun.library import operations
+from ffun.library import operations, utils
 from ffun.library.entities import EntriesLoadResult, Entry, EntryChange, FeedEntryLink
 
 logger = logging.get_module_logger()
@@ -22,6 +22,7 @@ get_entries_after_pointer = operations.get_entries_after_pointer
 get_orphaned_entries = operations.get_orphaned_entries
 count_total_entries = operations.count_total_entries
 sync_orphaned_entries = operations.sync_orphaned_entries
+merge_references_list = utils.merge_references_list
 
 _fallback_period = datetime.timedelta(days=365 * 100)
 

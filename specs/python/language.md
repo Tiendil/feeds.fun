@@ -31,11 +31,17 @@ These classes provide standard string and integer behavior for enum members used
 
 ## Exhaustiveness checking
 
-Code that exhaustively branches over an enum or another statically closed union SHOULD pass the unreachable value to `typing.assert_never()` instead of raising `AssertionError` directly.
+A `match` statement intended to handle all supported inputs MUST cover every value allowed by the operation's contract.
+When a `match` selects a required action, code MUST raise an exception under the project's error rules if no supported case matches, unless the operation's contract allows the value to be ignored.
+Code MAY omit the fallback when the matched value's type or an earlier check in the same function guarantees that a supported case matches.
 
-**Rationale:** Unlike directly raising `AssertionError`, `typing.assert_never()` requires static confirmation that no possible value remains.
+Code that exhaustively branches over an enum or another statically closed union SHOULD pass the remaining value to `typing.assert_never()` when the type checker can prove that value is unreachable.
 
-Ordinary domain or validation exceptions remain appropriate when an unsupported value can legitimately arrive through an untyped or external boundary.
+## Assertions
+
+Production code MAY use `assert` solely for static type narrowing when prior validation or a documented caller precondition already guarantees the asserted type.
+Input validation and correct behavior for conforming calls MUST work with assertions disabled.
+Production code MUST NOT explicitly raise `AssertionError`.
 
 ## Semantic primitive types
 

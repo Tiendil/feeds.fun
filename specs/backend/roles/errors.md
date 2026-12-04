@@ -10,7 +10,7 @@ This specification applies to backend error definitions in Python source files u
 
 ## Dictionary
 
-- `module root error` - the `Error` exception class in a top-level module's `errors` Python module that serves as the root for fatal errors owned by that module and its nested modules.
+- `module root error` - the `Error` exception class in a top-level module's `errors` Python module that serves as the root for project-specific exceptions owned by that module and its nested modules.
 
 The [backend error architecture](../errors.md) defines fatal errors and how the backend handles them.
 
@@ -23,7 +23,7 @@ Test files MAY define test-only error classes when they need them to verify erro
 
 ## Error hierarchy
 
-The backend MUST define a single project root exception type for all expected fatal project errors.
+The backend MUST define a single project root exception type for all project-specific exceptions.
 
 The project root exception MUST be named `Error`.
 
@@ -38,7 +38,7 @@ A module root error class MUST be named `Error`.
 The project root exception also serves as the `ffun.core` module root error.
 Every other module root error class MUST inherit from the project root exception.
 
-Concrete fatal error classes MUST inherit from the root error class of their top-level module.
+Concrete project-specific exception classes MUST inherit from the root error class of the top-level module that owns the failure.
 
 Module root error classes SHOULD be abstract classification classes and SHOULD NOT be raised directly when a more specific concrete error is available.
 

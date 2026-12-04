@@ -1,17 +1,21 @@
 import asyncio
+import datetime
 import ssl
+from collections.abc import Iterator
+from itertools import zip_longest
 from typing import Mapping
 
 import anyio
 import h2
 import httpx
+import sentry_sdk
 from pypika import PostgreSQLQuery
 from pypika import functions as pypika_fn
 
-from ffun.core import logging
+from ffun.core import logging, utils
 from ffun.core.postgresql import execute
 from ffun.domain import http
-from ffun.domain.entities import AbsoluteUrl, FeedUrl, SourceUid
+from ffun.domain.entities import AbsoluteUrl, ResourceUrl, SourceUid
 from ffun.feeds.entities import FeedError
 from ffun.loader import errors
 from ffun.loader.entities import ProxyState
@@ -25,6 +29,8 @@ logger = logging.get_module_logger()
 _load_semaphor = asyncio.Semaphore(settings.max_concurrent_http_requests)
 
 _accept_enconding_header = "br;q=1.0, zstd;q=0.9, gzip;q=0.8, deflate;q=0.7"
+
+_ParseTimes = tuple[datetime.datetime, datetime.datetime, datetime.datetime]
 
 
 async def load_content(  # noqa: CFQ001, CCR001, C901 # pylint: disable=R0912, R0915
@@ -328,13 +334,126 @@ async def decode_content(response: httpx.Response) -> str:
         raise errors.LoadError(feed_error_code=error_code) from e
 
 
-# TODO: tests
-async def parse_content(content: str, original_url: FeedUrl, source: SourceUid) -> p_entities.FeedInfo:
+def _tmp_duplicate_entry_ids(entries: list[p_entities.EntryInfo]) -> Iterator[str]:
+    seen: set[str] = set()
+    for entry in entries:
+        if entry.external_id in seen:
+            yield entry.external_id
+        else:
+            seen.add(entry.external_id)
+
+
+def _tmp_generated_publication_time(
+    value: datetime.datetime, started_at: datetime.datetime, finished_at: datetime.datetime
+) -> bool:
+    # Feedparser dates have second precision. The fallback timestamps use the system clock.
+    return value.microsecond != 0 and value.utcoffset() is not None and started_at <= value <= finished_at
+
+
+def _tmp_first_changed_entry_field(
+    legacy: p_entities.EntryInfo, extracted: p_entities.EntryInfo, parse_times: _ParseTimes | None
+) -> str | None:
+    changed_fields = (
+        field for field in p_entities.EntryInfo.model_fields if getattr(legacy, field) != getattr(extracted, field)
+    )
+    field = next(changed_fields, None)
+    if field != "published_at" or parse_times is None:
+        return field
+
+    legacy_started, legacy_finished, extractor_finished = parse_times
+    if _tmp_generated_publication_time(
+        legacy.published_at, legacy_started, legacy_finished
+    ) and _tmp_generated_publication_time(extracted.published_at, legacy_finished, extractor_finished):
+        return next(changed_fields, None)
+    return field
+
+
+def _tmp_report_feed_differences(feed_url: ResourceUrl, details: dict[str, object]) -> None:
+    with sentry_sdk.new_scope() as scope:
+        scope.set_context("feed_comparison", {"feed_url": feed_url, **details})
+        sentry_sdk.capture_message("feed_extractor_mismatch", level="warning")
+
+
+def tmp_compare_feeds(  # noqa: CCR001
+    old_parser_feed: p_entities.FeedInfo | None,
+    new_extractor_feed: p_entities.FeedInfo | None,
+    *,
+    parse_times: _ParseTimes | None = None,
+) -> None:
+    """Report the first inconsistency in the feed comparison when enabled."""
+    if not settings.enable_parsers_comparison:
+        return
+
+    if new_extractor_feed is not None:
+        extractor_duplicate_id = next(_tmp_duplicate_entry_ids(new_extractor_feed.entries), None)
+        if extractor_duplicate_id is not None:
+            _tmp_report_feed_differences(new_extractor_feed.url, {"duplicate_entry_ids": [extractor_duplicate_id]})
+            return
+
+    if old_parser_feed is new_extractor_feed:
+        return
+
+    if old_parser_feed is None or new_extractor_feed is None:
+        feed = old_parser_feed or new_extractor_feed
+        assert feed is not None
+        _tmp_report_feed_differences(
+            feed.url,
+            {"legacy_has_feed": old_parser_feed is not None, "extractor_has_feed": new_extractor_feed is not None},
+        )
+        return
+
+    for field in p_entities.FeedInfo.model_fields:
+        if field != "entries" and getattr(old_parser_feed, field) != getattr(new_extractor_feed, field):
+            _tmp_report_feed_differences(old_parser_feed.url, {"feed_fields": [field]})
+            return
+
+    legacy_duplicate_ids = set(_tmp_duplicate_entry_ids(old_parser_feed.entries))
+    legacy_entries = {
+        entry.external_id: entry for entry in old_parser_feed.entries if entry.external_id not in legacy_duplicate_ids
+    }
+    extractor_entries = {
+        entry.external_id: entry
+        for entry in new_extractor_feed.entries
+        if entry.external_id not in legacy_duplicate_ids
+    }
+    for legacy_id, extractor_id in zip_longest(legacy_entries, extractor_entries):
+        if legacy_id != extractor_id:
+            if legacy_id is not None and legacy_id not in extractor_entries:
+                details: dict[str, object] = {"missing_entry_ids": [legacy_id]}
+            elif extractor_id is not None and extractor_id not in legacy_entries:
+                details = {"extra_entry_ids": [extractor_id]}
+            else:
+                details = {"reordered_entry_ids": [legacy_id]}
+            _tmp_report_feed_differences(old_parser_feed.url, details)
+            return
+
+        assert legacy_id is not None
+        entry_field = _tmp_first_changed_entry_field(
+            legacy_entries[legacy_id], extractor_entries[legacy_id], parse_times
+        )
+        if entry_field is not None:
+            _tmp_report_feed_differences(old_parser_feed.url, {"entry_fields": {legacy_id: [entry_field]}})
+            return
+
+
+async def parse_content(content: str, original_url: ResourceUrl, source: SourceUid) -> p_entities.FeedInfo:
+    legacy_started = utils.now()
     try:
         feed_info = parse_feed(content, original_url=original_url, source=source)
     except Exception as e:
         logger.exception("error_while_parsing_feed")
         raise errors.LoadError(feed_error_code=FeedError.parsing_format_error) from e
+
+    # TODO: Check that the extractor produces the same feed data as the legacy parser before switching.
+    # Remove this comparison when the extractor becomes the loader's primary parser.
+    try:
+        from ffun.extractors.domain import extract_feed
+
+        legacy_finished = utils.now()
+        extracted_feed = await extract_feed(content, original_url=original_url, source=source)
+        tmp_compare_feeds(feed_info, extracted_feed, parse_times=(legacy_started, legacy_finished, utils.now()))
+    except Exception:
+        logger.exception("error_while_comparing_feed_extractor", feed_url=original_url)
 
     if feed_info is None:
         raise errors.LoadError(feed_error_code=FeedError.parsing_feed_content_not_found)

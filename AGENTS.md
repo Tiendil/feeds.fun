@@ -84,6 +84,7 @@ These principles are your primary guide doing ALL tasks.
 - SOLID (Single Responsibility, Open-Closed, Liskov Substitution, Interface Segregation, Dependency Inversion) principles.
 - HCD (Human-Centered Design) principles — place the human user at the center of the design process, ensuring that the system is usable, accessible, and meets the needs of its intended audience.
 - DCD (Developer-Centered Design) principles — place the developer at the center of the design process, ensuring that the system is maintainable, extensible, and meets the needs of its intended developers.
+- Explicit is better than implicit.
 
 ### Design
 
@@ -234,7 +235,7 @@ You MUST NOT perform the following operations without explicit instructions to d
 This index lists the available specifications and their goals.
 
 - `specs/backend/db.md` — the Feeds Fun backend architecture for PostgreSQL-backed persistence.
-- `specs/backend/errors.md` — how the Feeds Fun backend represents fatal errors and warnings and passes those values to API, CLI, and worker boundaries.
+- `specs/backend/errors.md` — how a Python backend represents fatal errors and warnings and passes those values to API, CLI, and worker boundaries.
 - `specs/backend/modules/audit.md` — the responsibility and observable audit behavior of the `ffun.audit` backend module.
 - `specs/backend/modules/benefits.md` — the responsibility and observable benefit-application behavior of the `ffun.benefits` backend module.
 - `specs/backend/modules/core.md` — requirements for the shared entity base in the `ffun.core` backend module.
@@ -391,6 +392,10 @@ Successful completion means these checks pass against the final repository state
 `depmesh` — a tool for discovering dependencies between project artifacts.
 
 Agents MUST use `depmesh` to discover dependency types supported by its configuration.
+
+The `governed_by` relation identifies the specifications that govern an artifact.
+Agents MUST read each returned specification in full before making decisions about the artifact, reviewing it, or changing it.
+Agents MUST follow the applicable requirements in those specifications.
 
 At the start of each work session, read the `depmesh` usage instructions for details:
 
@@ -768,7 +773,8 @@ Runtime validation remains appropriate at untyped or external boundaries, includ
 
 Code that parses external input SHOULD validate it during parsing, before constructing typed application values.
 
-Code MUST still validate semantic constraints that are not guaranteed by the contracts of the declared types.
+The callee SHOULD NOT perform runtime validation of semantic constraints that the interface contract requires the caller to guarantee.
+The callee MUST validate the remaining semantic constraints.
 Such constraints include the following.
 
 - non-empty identifiers.
@@ -898,6 +904,7 @@ A top-level module MUST own the definitions and behavior that directly implement
 - `ffun.dispatcher` owns dispatching entries to tag processor queues and tracking per-processor entry processing status.
 - `ffun.domain` owns the shared code that represents and supports foundational Feeds Fun domain concepts. See `specs/backend/modules/domain.md`.
 - `ffun.entitlements` owns source-specific user entitlement state and merged effective entitlements.
+- `ffun.extractors` owns rule-based extraction of feed metadata and entries from public sources.
 - `ffun.feeds` owns feed storage and feed management.
 - `ffun.feeds_collections` owns curated feed collection configuration and behavior.
 - `ffun.feeds_discoverer` owns discovery of feeds for external sites.
@@ -934,6 +941,7 @@ An **orphaned file** is a Python file in a declared module whose path matches no
 - **Domain** — `domain.py` implements the business logic owned by its module. See `specs/backend/roles/domain.md`.
 - **Entities** — `entities.py` defines types, semantic identifiers, enums, and entities that represent its module's concepts. See `specs/backend/roles/entities.md`.
 - **Errors** — `errors.py` defines its module's exception types and error values. See `specs/backend/roles/errors.md`.
+- **Extraction rules** — Python leaf modules directly under `rules/` in `ffun.extractors` define executable extraction rules and their shared bases.
 - **Migrations** — Python files matching `migrations/*.py` implement changes to the database schema and stored data. See `Schema Migrations` in `specs/backend/db.md`.
 - **Operations** — `operations.py` implements the technical details of its module's communication with storage and other external systems. See `specs/backend/roles/operations.md`.
 - **Settings** — `settings.py` defines how its module produces validated, typed settings from configuration inputs and defaults. See `specs/backend/roles/settings.md`.
@@ -956,6 +964,7 @@ Every declared module MAY contain files with any role in this list.
 
 A module MAY contain files with the Migrations role for changes it owns under the database migration rules.
 A module MAY contain files with the Operations role when it owns the interaction with an external system that those files implement.
+`ffun.extractors` MAY contain files with the Extraction rules role.
 
 Foundational modules and `ffun.product` MAY contain files with the Public role.
 Other declared modules MAY contain files with the Private role.
@@ -987,13 +996,14 @@ A caller outside the module with access to that interface uses `from ffun.feeds.
 A module MUST expose public interfaces only through Python modules assigned a role unless this specification explicitly allows a broader set of Python modules for it.
 A Python module is private to its owning module unless explicitly declared a public interface.
 
-The Python submodules in this list are public interfaces of their owning modules.
+Files with any of the following roles are public import interfaces for functionality owned by their module.
 
-- `domain`.
-- `entities`.
-- `errors`.
+- Domain.
+- Entities.
+- Errors.
+- Extraction rules.
+- Public.
 
-Files with the Public role are public import interfaces for functionality owned by their module.
 Other production files in foundational modules and `ffun.product` are also public import interfaces for functionality owned by their module.
 
 A file with the Private role MAY be imported only by a file belonging directly to the same module.
@@ -1010,12 +1020,13 @@ Within that scope, files with any role MAY import files with the Public or Priva
 Files with the Public or Private role MAY import files with any role except Tests.
 Other imports within that scope are allowed only when their direction is listed below.
 
-- Domain: Entities, Errors, Operations, Settings, Utilities
+- Domain: Entities, Errors, Extraction rules, Operations, Settings, Utilities
 - Entities: Errors, Utilities
 - Errors: Entities
+- Extraction rules: Entities, Errors
 - Operations: Entities, Errors, Settings, Utilities
 - Settings: Entities
-- Tests: Domain, Entities, Errors, Operations, Settings, Utilities
+- Tests: Domain, Entities, Errors, Extraction rules, Operations, Settings, Utilities
 - Utilities: Entities, Errors, Settings
 
 ### Module kinds

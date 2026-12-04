@@ -14,8 +14,10 @@ Pydantic validators MUST NOT themselves read the filesystem.
 
 ## Validation errors
 
-Code that uses Pydantic to construct or validate application values MUST catch `pydantic.ValidationError` and translate it into the appropriate domain error before it propagates, unless the application's error contract explicitly permits propagation.
-The translation MUST follow the application's error contract.
+When code constructs a Pydantic model from values it owns, it SHOULD assume those values are valid for the model.
+A `pydantic.ValidationError` during that construction SHOULD propagate as an unexpected failure.
+
+When a boundary uses Pydantic to validate external input, it MAY catch `pydantic.ValidationError` to apply the recovery or error translation defined by its contract.
 
 ## Serialization
 
