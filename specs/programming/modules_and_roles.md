@@ -18,6 +18,7 @@ These rules apply independently of deployment layout and runtime interactions.
   - An interface declaration that specifies a `draw` method.
   - A file-level statement such as `register_handler(on_resize)`.
 - `module` — a declared architectural unit that owns a coherent responsibility and defines which interfaces other modules may use.
+- `module kind` — a classification of modules by their architectural responsibility.
 - `role` — a classification of a source file and its code elements by their purpose or exposure.
 
 ## Example project
@@ -52,6 +53,12 @@ The `Addresses` module owns postal address normalization.
 The `Dispatch` module owns booking pickups with carriers.
 The `Diagnostics` module provides shared technical services such as logging.
 The `Command line` module owns the command interface, including command registration, argument handling, and terminal output.
+
+## Module kinds
+
+Each project layout specification MUST contain a section named `Module kinds`.
+That section MUST define the architectural responsibility of each kind and identify its member modules.
+A project MAY leave a module outside the declared kinds when it defines that module's permitted dependency directions explicitly.
 
 ## Membership and nesting
 
@@ -137,6 +144,13 @@ It MUST state where each rule applies, including how it applies within a module,
 Dependency rules apply to direct dependencies unless they explicitly cover transitive dependencies.
 The module and role assignments of the source and target determine which dependency rules apply.
 Each dependency MUST satisfy all applicable direction and access rules.
+
+Each project layout specification MUST contain a section named `Module dependencies` that defines permitted dependency directions between modules.
+A project SHOULD express module dependency rules in terms of module kinds rather than enumerate individual module dependencies.
+Module-specific rules MAY refine those permissions or define explicit exceptions.
+
+**Rationale:** Kind-based dependency rules remain stable when modules are added or reorganized.
+Individual dependencies can be maintained in tools that enforce those rules.
 
 Dependencies between modules MUST form an acyclic graph.
 
