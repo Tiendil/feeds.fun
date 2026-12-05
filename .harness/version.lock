@@ -7,7 +7,7 @@
     ".harness/agents.md.d/cli_tools/taskwarrior.md": "2474144f1f5d5f2ae0bf92f6e36a8752daccec8d2b789275b995e79ff80e35b4",
     ".harness/agents.md.d/environment.md": "1ca44d11ae4e87787e68776f9cd4dafaf4150bc7ce5abfbe814fdee6105e6647",
     ".harness/codex/config.toml": "d3f53f7f2fc525e70fc7ecb54fce25952cdcb44ba845950f58ee12787f85ad85",
-    ".harness/config.toml": "ee4a4d1b6beaa0c3b30560d33f33ad0c313ea67232a88c90a0dd1c446709126d",
+    ".harness/config.toml": "a222340d95b014ccd1b28cbc7ecc06b0106a0acdb83db9278ee1a8a7cdafd4f8",
     ".harness/workflows/polish/python/flake8.md": "050604bd20d2f4928491b833956e62d0421874b12245e200c530cceea349dc5f",
     ".harness/workflows/polish/python/mypy.md": "570aa886a6017f1649d5f0952fdeef814652c497d1f34154e9048a03cad0b1a8",
     ".mise/tasks/backend.toml": "661653c8fc0d988f5472c9eb0622a7ffb3db22adb7e1a58fc452a4299706abb7",
