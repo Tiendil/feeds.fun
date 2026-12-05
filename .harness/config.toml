@@ -33,7 +33,7 @@ fragments = [
 
 [repository]
 url = "git@github.com:Tiendil/harness.git"
-ref = "main"
+ref = "feature/improving-harness-isolation"
 
 [codex]
 # Enable selected shared MCP servers when generating .codex/config.toml.
@@ -55,34 +55,34 @@ index_goal_prefixes_to_remove = [
 ]
 
 fragments = [
-  ".vendor/shared-harness/agents.md.d/intro.md",
-  ".vendor/shared-harness/agents.md.d/primary.md",
-  ".vendor/shared-harness/agents.md.d/subagents.md",
+  ".vendor/shared-harness/catalog/agents.md.d/intro.md",
+  ".vendor/shared-harness/catalog/agents.md.d/primary.md",
+  ".vendor/shared-harness/catalog/agents.md.d/subagents.md",
   ".harness/agents.md.d/environment.md",
-  ".vendor/shared-harness/agents.md.d/principles/intro.md",
-  ".vendor/shared-harness/agents.md.d/principles/fundamentals.md",
-  ".vendor/shared-harness/agents.md.d/principles/design.md",
-  ".vendor/shared-harness/agents.md.d/principles/implementation.md",
-  ".vendor/shared-harness/agents.md.d/behavior/intro.md",
-  ".vendor/shared-harness/agents.md.d/behavior/reaction_on_developer_commands.md",
+  ".vendor/shared-harness/catalog/agents.md.d/principles/intro.md",
+  ".vendor/shared-harness/catalog/agents.md.d/principles/fundamentals.md",
+  ".vendor/shared-harness/catalog/agents.md.d/principles/design.md",
+  ".vendor/shared-harness/catalog/agents.md.d/principles/implementation.md",
+  ".vendor/shared-harness/catalog/agents.md.d/behavior/intro.md",
+  ".vendor/shared-harness/catalog/agents.md.d/behavior/reaction_on_developer_commands.md",
   ".harness/agents.md.d/behavior/communication.md",
-  ".vendor/shared-harness/agents.md.d/behavior/ask_developer_when.md",
-  ".vendor/shared-harness/agents.md.d/behavior/working_with_text_artifacts.md",
-  ".vendor/shared-harness/agents.md.d/behavior/introducing_changes.md",
+  ".vendor/shared-harness/catalog/agents.md.d/behavior/ask_developer_when.md",
+  ".vendor/shared-harness/catalog/agents.md.d/behavior/working_with_text_artifacts.md",
+  ".vendor/shared-harness/catalog/agents.md.d/behavior/introducing_changes.md",
   ".harness/agents.md.d/behavior/introducing_changes.md",
-  ".vendor/shared-harness/agents.md.d/behavior/restrictions/intro.md",
-  ".vendor/shared-harness/agents.md.d/behavior/restrictions/project.md",
-  ".vendor/shared-harness/agents.md.d/behavior/restrictions/dependencies.md",
-  ".vendor/shared-harness/agents.md.d/behavior/restrictions/docker.md",
-  ".vendor/shared-harness/agents.md.d/behavior/restrictions/git.md",
-  ".vendor/shared-harness/agents.md.d/specifications.md",
-  ".vendor/shared-harness/agents.md.d/cli_tools/intro.md",
-  ".vendor/shared-harness/agents.md.d/cli_tools/mise.md",
-  ".vendor/shared-harness/agents.md.d/cli_tools/donna.md",
-  ".vendor/shared-harness/agents.md.d/cli_tools/depmesh.md",
-  ".vendor/shared-harness/agents.md.d/cli_tools/ast-grep.md",
-  ".vendor/shared-harness/agents.md.d/cli_tools/rg.md",
-  ".vendor/shared-harness/agents.md.d/cli_tools/difftastic.md",
+  ".vendor/shared-harness/catalog/agents.md.d/behavior/restrictions/intro.md",
+  ".vendor/shared-harness/catalog/agents.md.d/behavior/restrictions/project.md",
+  ".vendor/shared-harness/catalog/agents.md.d/behavior/restrictions/dependencies.md",
+  ".vendor/shared-harness/catalog/agents.md.d/behavior/restrictions/docker.md",
+  ".vendor/shared-harness/catalog/agents.md.d/behavior/restrictions/git.md",
+  ".vendor/shared-harness/catalog/agents.md.d/specifications.md",
+  ".vendor/shared-harness/catalog/agents.md.d/cli_tools/intro.md",
+  ".vendor/shared-harness/catalog/agents.md.d/cli_tools/mise.md",
+  ".vendor/shared-harness/catalog/agents.md.d/cli_tools/donna.md",
+  ".vendor/shared-harness/catalog/agents.md.d/cli_tools/depmesh.md",
+  ".vendor/shared-harness/catalog/agents.md.d/cli_tools/ast-grep.md",
+  ".vendor/shared-harness/catalog/agents.md.d/cli_tools/rg.md",
+  ".vendor/shared-harness/catalog/agents.md.d/cli_tools/difftastic.md",
   ".harness/agents.md.d/cli_tools/taskwarrior.md",
   ".harness/agents.md.d/cli_tools/inconsistency-check.md",
 ]
@@ -93,33 +93,33 @@ skipped_fragments = []
 # An entry can override whole preset fields. File references in a preset are relative to its directory.
 # Generate .codex/agents/ with mise run harness:generate.
 [[workers.role]]
-import = ".vendor/shared-harness/workers/presets/default.toml"
+import = ".vendor/shared-harness/catalog/workers/presets/default.toml"
 
 [[workers.role]]
-import = ".vendor/shared-harness/workers/presets/qa_automation.toml"
+import = ".vendor/shared-harness/catalog/workers/presets/qa_automation.toml"
 
 [[workers.role]]
-import = ".vendor/shared-harness/workers/presets/research_document_extractor.toml"
+import = ".vendor/shared-harness/catalog/workers/presets/research_document_extractor.toml"
 
 [[workers.role]]
-import = ".vendor/shared-harness/workers/presets/research_analysis.toml"
+import = ".vendor/shared-harness/catalog/workers/presets/research_analysis.toml"
 
 [[workers.role]]
-import = ".vendor/shared-harness/workers/presets/reviewer_business.toml"
+import = ".vendor/shared-harness/catalog/workers/presets/reviewer_business.toml"
 
 [[workers.role]]
-import = ".vendor/shared-harness/workers/presets/reviewer_technical.toml"
+import = ".vendor/shared-harness/catalog/workers/presets/reviewer_technical.toml"
 
 [[workers.role]]
-import = ".vendor/shared-harness/workers/presets/reviewer_user_experience.toml"
+import = ".vendor/shared-harness/catalog/workers/presets/reviewer_user_experience.toml"
 
 # Disabled built-in roles.
 [[workers.role]]
 name = "worker"
-description = { file = ".vendor/shared-harness/workers/descriptions/disabled.md" }
-fragments = [".vendor/shared-harness/workers/descriptions/disabled.md"]
+description = { file = ".vendor/shared-harness/catalog/workers/descriptions/disabled.md" }
+fragments = [".vendor/shared-harness/catalog/workers/descriptions/disabled.md"]
 
 [[workers.role]]
 name = "explorer"
-description = { file = ".vendor/shared-harness/workers/descriptions/disabled.md" }
-fragments = [".vendor/shared-harness/workers/descriptions/disabled.md"]
+description = { file = ".vendor/shared-harness/catalog/workers/descriptions/disabled.md" }
+fragments = [".vendor/shared-harness/catalog/workers/descriptions/disabled.md"]
