@@ -2,18 +2,19 @@
 
 ## Goal of the document
 
-This document describes requirements for the level of detail in specification contracts.
+This document describes general requirements for the content and abstraction level of specification contracts.
 
 ## Scope
 
-The scope of this specification is limited to the level of detail used to state requirements in specification documents.
-Requirements for the subjects described by those documents are out of scope.
+This specification applies to the content of requirements in specification documents across subject areas.
+Requirements for the subjects described by those documents and general document structure and style are out of scope.
 
 ## Abstraction level
 
 Specifications MUST describe their subject matter at the highest level that is still precise enough to distinguish conforming from non-conforming cases.
 Specifications MUST NOT prescribe incidental details.
 A detail is incidental when it does not affect whether the required properties or constraints are satisfied.
+A detail does not become part of a contract merely because it appears in the current implementation or its observable results.
 
 When a requirement can be expressed either as a concrete detail or as a general rule without changing which cases conform, the specification MUST prefer the general rule.
 
@@ -58,3 +59,28 @@ Specifications MUST NOT present a local, temporary, or purely stylistic preferen
 
 Specifications MUST NOT resolve a choice of method merely to make a requirement or example more concrete.
 When a choice of method does not affect the required properties or constraints, the specification MUST omit that choice unless it qualifies as a common approach or a recommended practice under this section.
+
+## Behavioral contracts
+
+A specification that defines behavior MUST identify the boundary through which that behavior is observable.
+Behavioral requirements MUST be assessable through that boundary without relying on the current implementation structure.
+
+Within its scope, a behavioral contract MUST describe the applicable:
+
+- accepted inputs and conditions of use.
+- results.
+- state changes.
+- effects visible outside the boundary, including required ordering.
+- failure behavior.
+
+These concerns MAY be described through capabilities, invariants, and state transitions without prescribing concrete operations or their interfaces.
+
+**Example:** A requirement that a rejected change leaves the previous state unchanged describes an observable failure guarantee.
+That guarantee does not by itself require a particular rollback mechanism.
+
+## Contract references
+
+When a specification adopts a contract defined by another specification, it MUST identify the owning specification and the contract being adopted.
+It MUST state the scope within which that contract applies.
+
+Adopting a behavioral contract MUST NOT by itself require a particular implementation of that contract.

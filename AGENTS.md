@@ -265,7 +265,7 @@ This index lists the available specifications and their goals.
 - `specs/frontend/modules_and_roles.md` — the Feeds Fun frontend layout by module and role.
 - `specs/frontend/roles/tests.md` — requirements for the Tests role in the Feeds Fun frontend.
 - `specs/meta/backend_modules.md` — requirements for the structure, abstraction level, and content of specifications for individual Feeds Fun backend modules.
-- `specs/meta/content.md` — requirements for the level of detail in specification contracts.
+- `specs/meta/content.md` — general requirements for the content and abstraction level of specification contracts.
 - `specs/meta/dictionary.md` — conventions for project-level dictionaries and shared project terminology.
 - `specs/meta/directories.md` — conventions for organizing specification files into subject areas.
 - `specs/meta/format.md` — the structure and style conventions for specifications in this project.
