@@ -12,49 +12,49 @@ description = "Tests that verify the artifact."
 id = "tests"
 description = "Artifacts verified by the test."
 
-# Backend package initializers are verified by matching tests/test_init.py files.
-[[rules]]
-relation = "tested_by"
-input = { type = "all", items = [
-  { type = "glob", pattern = "@/ffun/ffun/{**package_path}/__init__.py" },
-  { type = "not", item = { type = "glob", pattern = "@/ffun/ffun/**/tests/**/*.py" } },
-] }
-output = { type = "files", pattern = "@/ffun/ffun/{package_path}/tests/test_init.py" }
-
-# Regular backend modules are verified by sibling tests/test_<module>.py files.
+# Backend modules, including package initializers, are verified by sibling tests/test_<module>.py files.
+# Allow an empty package capture for modules in the root package.
 [[rules]]
 relation = "tested_by"
 input = { type = "all", items = [
   { type = "glob", pattern = "@/ffun/ffun/{**package_path}/{*module}.py" },
-  { type = "not", item = { type = "glob", pattern = "@/ffun/ffun/**/__init__.py" } },
   { type = "not", item = { type = "glob", pattern = "@/ffun/ffun/**/tests/**/*.py" } },
   { type = "not", item = { type = "glob", pattern = "@/ffun/ffun/**/migrations/*.py" } },
 ] }
-output = { type = "files", pattern = "@/ffun/ffun/{package_path}/tests/test_{module}.py" }
+output = { type = "files", pattern = "@/ffun/ffun/{package_path?}/tests/test_{module}.py" }
 
-# Backend tests/test_init.py maps back to the package initializer it verifies.
+# Backend tests/test_<module>.py files map back to the existing modules they verify.
 [[rules]]
 relation = "tests"
-input = { type = "glob", pattern = "@/ffun/ffun/{**package_path}/tests/test_init.py" }
-output = { type = "list", artifacts = ["@/ffun/ffun/{package_path}/__init__.py"] }
+input = { type = "all", items = [
+  { type = "glob", pattern = "@/ffun/ffun/{**package_path}/tests/test_{*module}.py" },
+  { type = "not", item = { type = "glob", pattern = "@/ffun/ffun/**/tests/**/tests/*.py" } },
+] }
+output = { type = "files", pattern = "@/ffun/ffun/{package_path?}/{module}.py" }
 
-# Backend tests/test_<module>.py maps back to the module it verifies.
-[[rules]]
-relation = "tests"
-input = { type = "glob", pattern = "@/ffun/ffun/{**package_path}/tests/test_{*module}.py" }
-output = { type = "list", artifacts = ["@/ffun/ffun/{package_path}/{module}.py"] }
-
-# Frontend shared logic modules are verified by matching logic/tests/*.test.ts files.
+# Frontend logic and store modules are verified by matching sibling tests/*.test.ts files.
 [[rules]]
 relation = "tested_by"
-input = { type = "glob", pattern = "@/site/src/logic/{*module}.ts" }
-output = { type = "files", pattern = "@/site/src/logic/tests/{module}.test.ts" }
+input = { type = "all", items = [
+  { type = "glob", pattern = "@/site/src/{*area}/{*module}.ts" },
+  { type = "any", items = [
+    { type = "glob", pattern = "@/site/src/logic/*.ts" },
+    { type = "glob", pattern = "@/site/src/stores/*.ts" },
+  ] },
+] }
+output = { type = "files", pattern = "@/site/src/{area}/tests/{module}.test.ts" }
 
-# Frontend shared logic tests map back to the module they verify.
+# Frontend logic and store tests map back to the module they verify.
 [[rules]]
 relation = "tests"
-input = { type = "glob", pattern = "@/site/src/logic/tests/{*module}.test.ts" }
-output = { type = "list", artifacts = ["@/site/src/logic/{module}.ts"] }
+input = { type = "all", items = [
+  { type = "glob", pattern = "@/site/src/{*area}/tests/{*module}.test.ts" },
+  { type = "any", items = [
+    { type = "glob", pattern = "@/site/src/logic/tests/*.test.ts" },
+    { type = "glob", pattern = "@/site/src/stores/tests/*.test.ts" },
+  ] },
+] }
+output = { type = "list", artifacts = ["@/site/src/{area}/{module}.ts"] }
 
 # Frontend application components and the global registry are verified by the component registration architecture test.
 [[rules]]
@@ -198,7 +198,7 @@ output = { type = "list", artifacts = [
   "@/specs/backend/roles/errors.md",
 ] }
 
-# Copied code conventions apply to backend, frontend, and repository utility source code.
+# Copied code conventions apply to backend, frontend, repository utility source code, and DTO conventions.
 [[rules]]
 relation = "governed_by"
 input = { type = "any", items = [
@@ -209,12 +209,13 @@ input = { type = "any", items = [
   { type = "glob", pattern = "@/site/*.js" },
   { type = "glob", pattern = "@/bin/**/*.py" },
   { type = "glob", pattern = "@/bin/**/*.sh" },
-  { type = "one_of", artifacts = ["@/mise.toml"] },
+  { type = "glob", pattern = "@/feeds_collections/**/*.py" },
+  { type = "one_of", artifacts = ["@/mise.toml", "@/specs/programming/dto.md"] },
   { type = "glob", pattern = "@/.mise/tasks/*.toml" },
 ] }
 output = { type = "list", artifacts = ["@/specs/programming/code.md"] }
 
-# Copied code conventions govern project source code in both runtime and tooling directories.
+# Copied code conventions govern project source code and DTO conventions.
 [[rules]]
 relation = "governs"
 input = { type = "one_of", artifacts = ["@/specs/programming/code.md"] }
@@ -226,7 +227,8 @@ output = { type = "union", items = [
   { type = "files", pattern = "@/site/*.js" },
   { type = "files", pattern = "@/bin/**/*.py" },
   { type = "files", pattern = "@/bin/**/*.sh" },
-  { type = "list", artifacts = ["@/mise.toml"] },
+  { type = "files", pattern = "@/feeds_collections/**/*.py" },
+  { type = "list", artifacts = ["@/mise.toml", "@/specs/programming/dto.md"] },
   { type = "files", pattern = "@/.mise/tasks/*.toml" },
 ] }
 
@@ -273,7 +275,18 @@ output = { type = "union", items = [
   { type = "list", artifacts = ["@/specs/frontend/roles/tests.md"] },
 ] }
 
-# Shared test conventions govern both test suites, backend test setup, and test architecture specifications.
+# The Pydantic DTO foundation follows the shared DTO architecture.
+[[rules]]
+relation = "governed_by"
+input = { type = "one_of", artifacts = ["@/specs/python/libs/pydantic.dto_foundation.md"] }
+output = { type = "list", artifacts = ["@/specs/programming/dto.md"] }
+
+[[rules]]
+relation = "governs"
+input = { type = "one_of", artifacts = ["@/specs/programming/dto.md"] }
+output = { type = "list", artifacts = ["@/specs/python/libs/pydantic.dto_foundation.md"] }
+
+# Shared test conventions govern both test suites, test setup, and test architecture and language specifications.
 [[rules]]
 relation = "governed_by"
 input = { type = "any", items = [
@@ -285,6 +298,10 @@ input = { type = "any", items = [
     "@/specs/backend/modules_and_roles.md",
     "@/specs/backend/roles/tests.md",
     "@/specs/frontend/roles/tests.md",
+    "@/specs/python/tests.md",
+    "@/specs/python/libs/pytest.md",
+    "@/specs/typescript/tests.md",
+    "@/specs/typescript/libs/vitest.md",
   ] },
 ] }
 output = { type = "list", artifacts = ["@/specs/programming/tests.md"] }
@@ -301,8 +318,34 @@ output = { type = "union", items = [
     "@/specs/backend/modules_and_roles.md",
     "@/specs/backend/roles/tests.md",
     "@/specs/frontend/roles/tests.md",
+    "@/specs/python/tests.md",
+    "@/specs/python/libs/pytest.md",
+    "@/specs/typescript/tests.md",
+    "@/specs/typescript/libs/vitest.md",
   ] },
 ] }
+
+# Pytest conventions follow the shared Python testing conventions.
+[[rules]]
+relation = "governed_by"
+input = { type = "one_of", artifacts = ["@/specs/python/libs/pytest.md"] }
+output = { type = "list", artifacts = ["@/specs/python/tests.md"] }
+
+[[rules]]
+relation = "governs"
+input = { type = "one_of", artifacts = ["@/specs/python/tests.md"] }
+output = { type = "list", artifacts = ["@/specs/python/libs/pytest.md"] }
+
+# Vitest conventions follow the shared TypeScript testing conventions.
+[[rules]]
+relation = "governed_by"
+input = { type = "one_of", artifacts = ["@/specs/typescript/libs/vitest.md"] }
+output = { type = "list", artifacts = ["@/specs/typescript/tests.md"] }
+
+[[rules]]
+relation = "governs"
+input = { type = "one_of", artifacts = ["@/specs/typescript/tests.md"] }
+output = { type = "list", artifacts = ["@/specs/typescript/libs/vitest.md"] }
 
 # CLI command-family specifications are governed by shared CLI behavior.
 [[rules]]

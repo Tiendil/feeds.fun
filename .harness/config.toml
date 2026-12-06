@@ -29,6 +29,7 @@ specs = [
 [workflows]
 root = ".harness/workflows"
 fragments = [
+  "polish/conventions.md",
   "polish/python/flake8.md",
   "polish/python/mypy.md",
 ]

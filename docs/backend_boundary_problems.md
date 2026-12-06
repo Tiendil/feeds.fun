@@ -22,7 +22,7 @@ The [Tach configuration](../ffun/tach.toml) permits `ffun.core.migrations` to de
 
 - Depmesh’s recursive `**/entities.py` glob maps Queues’ `tests/entities.py` to the Entities role specification in `governed_by` and maps the specification back to the file in `governs`.
   The file defines the `FakeQueueItem` test type and belongs to the Tests role.
-  The deferred fix is to exclude files under `tests` directories from both Entities role rules. [Queue test support](../ffun/ffun/queues/tests/entities.py) · [Backend roles](../specs/backend/modules_and_roles.md#roles) · [Depmesh rules](../depmesh.toml#L367)
+  The deferred fix is to exclude files under `tests` directories from both Entities role rules. [Queue test support](../ffun/ffun/queues/tests/entities.py) · [Backend roles](../specs/backend/modules_and_roles.md#roles) · [Depmesh rules](../depmesh.toml#L453)
 
 - Feed Discovery’s `domain.py` imports Integrations’ private `settings.py` to look up a plugin for the source URL.
   Integrations tests import Feed Discovery’s `entities.py`, forming a module dependency cycle. [Feed Discovery Domain](../ffun/ffun/feeds_discoverer/domain.py) · [Integrations plugin test](../ffun/ffun/integrations/tests/test_plugin.py)
@@ -68,7 +68,7 @@ The [Tach configuration](../ffun/tach.toml) permits `ffun.core.migrations` to de
   ```
 
 - Users test fixtures, factories, and Domain and Operations tests import `primary_oidc_service_id` from Auth’s private `settings.py` for test user mappings.
-  The Operations tests also import `single_user_service_id` to test mappings across providers. [Fixtures](../ffun/ffun/users/tests/fixtures.py) · [Factories](../ffun/ffun/users/tests/make.py) · [Domain tests](../ffun/ffun/users/tests/test_domains.py) · [Operations tests](../ffun/ffun/users/tests/test_operations.py)
+  The Operations tests also import `single_user_service_id` to test mappings across providers. [Fixtures](../ffun/ffun/users/tests/fixtures.py) · [Factories](../ffun/ffun/users/tests/make.py) · [Domain tests](../ffun/ffun/users/tests/test_domain.py) · [Operations tests](../ffun/ffun/users/tests/test_operations.py)
 
   Auth’s `domain.py` imports Users’ `domain.py`, so these test imports form a module dependency cycle. [Auth Domain](../ffun/ffun/auth/domain.py)
 
