@@ -43,6 +43,21 @@ Production code MAY use `assert` solely for static type narrowing when prior val
 Input validation and correct behavior for conforming calls MUST work with assertions disabled.
 Production code MUST NOT explicitly raise `AssertionError`.
 
+## Static typing suppressions
+
+A static typing suppression MAY be used only for an understood checker limitation when validation, construction, or a documented caller or library contract already establishes the guarantee that the checker cannot recognize.
+Suppressions MUST use the narrowest practical scope and the relevant checker error codes when supported by the checker.
+When the reason for a suppression is not evident from the surrounding code or a documented contract, an adjacent comment MUST explain the guarantee.
+
+When values already have their intended semantic types but the checker cannot recognize a guaranteed relationship between them at the point of use, code SHOULD prefer a local suppression to a cast or redundant runtime conversion introduced solely to silence the finding.
+Code MAY use `typing.cast(...)` to express a type established by validation, construction, or a documented contract when the resulting static type is useful to code that consumes the value.
+
+Suppressions and casts MUST NOT replace required runtime validation or semantic-type construction.
+Suppressions and casts MUST NOT conceal actual type mismatches or unsafe conversions of untrusted data.
+
+As an exception to the established-type and type-mismatch rules, tests MAY use a local suppression or cast to pass deliberately mismatched input when verifying runtime input handling required by the tested contract.
+The test MUST make the intentional mismatch evident.
+
 ## Semantic primitive types
 
 Mappings keyed by semantic ids SHOULD use the semantic id type when possible.

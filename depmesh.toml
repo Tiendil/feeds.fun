@@ -162,6 +162,42 @@ output = { type = "union", items = [
   { type = "files", pattern = "@/specs/frontend/**/*.md" },
 ] }
 
+# Common error conventions govern the exception specification and the backend error architecture.
+[[rules]]
+relation = "governed_by"
+input = { type = "one_of", artifacts = [
+  "@/specs/python/errors.exceptions.md",
+  "@/specs/backend/errors.md",
+  "@/specs/backend/roles/errors.md",
+] }
+output = { type = "list", artifacts = ["@/specs/programming/errors.md"] }
+
+[[rules]]
+relation = "governs"
+input = { type = "one_of", artifacts = ["@/specs/programming/errors.md"] }
+output = { type = "list", artifacts = [
+  "@/specs/python/errors.exceptions.md",
+  "@/specs/backend/errors.md",
+  "@/specs/backend/roles/errors.md",
+] }
+
+# The exception specification governs backend error architecture and error hierarchy.
+[[rules]]
+relation = "governed_by"
+input = { type = "one_of", artifacts = [
+  "@/specs/backend/errors.md",
+  "@/specs/backend/roles/errors.md",
+] }
+output = { type = "list", artifacts = ["@/specs/python/errors.exceptions.md"] }
+
+[[rules]]
+relation = "governs"
+input = { type = "one_of", artifacts = ["@/specs/python/errors.exceptions.md"] }
+output = { type = "list", artifacts = [
+  "@/specs/backend/errors.md",
+  "@/specs/backend/roles/errors.md",
+] }
+
 # Copied code conventions apply to backend, frontend, and repository utility source code.
 [[rules]]
 relation = "governed_by"
@@ -194,7 +230,7 @@ output = { type = "union", items = [
   { type = "files", pattern = "@/.mise/tasks/*.toml" },
 ] }
 
-# Python specifications govern project Python files and the backend layout.
+# Python specifications other than the backend exception architecture govern project Python files and the backend layout.
 [[rules]]
 relation = "governed_by"
 input = { type = "any", items = [
@@ -203,11 +239,14 @@ input = { type = "any", items = [
   { type = "glob", pattern = "@/feeds_collections/**/*.py" },
   { type = "one_of", artifacts = ["@/specs/backend/modules_and_roles.md"] },
 ] }
-output = { type = "files", pattern = "@/specs/python/**/*.md" }
+output = { type = "difference", include = { type = "files", pattern = "@/specs/python/**/*.md" }, exclude = { type = "list", artifacts = ["@/specs/python/errors.exceptions.md"] } }
 
 [[rules]]
 relation = "governs"
-input = { type = "glob", pattern = "@/specs/python/**/*.md" }
+input = { type = "all", items = [
+  { type = "glob", pattern = "@/specs/python/**/*.md" },
+  { type = "not", item = { type = "one_of", artifacts = ["@/specs/python/errors.exceptions.md"] } },
+] }
 output = { type = "union", items = [
   { type = "files", pattern = "@/ffun/ffun/**/*.py" },
   { type = "files", pattern = "@/bin/**/*.py" },
@@ -329,7 +368,9 @@ output = { type = "union", items = [
     "@/specs/backend/roles/errors.md",
     "@/specs/backend/roles/settings.md",
     "@/specs/programming/dto.md",
+    "@/specs/programming/errors.md",
     "@/specs/programming/postgresql.md",
+    "@/specs/python/errors.exceptions.md",
   ] },
 ] }
 
@@ -342,7 +383,9 @@ input = { type = "any", items = [
     "@/specs/backend/roles/errors.md",
     "@/specs/backend/roles/settings.md",
     "@/specs/programming/dto.md",
+    "@/specs/programming/errors.md",
     "@/specs/programming/postgresql.md",
+    "@/specs/python/errors.exceptions.md",
   ] },
 ] }
 output = { type = "files", pattern = "@/ffun/ffun/**/*.py" }

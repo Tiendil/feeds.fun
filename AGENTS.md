@@ -274,9 +274,11 @@ This index lists the available specifications and their goals.
 - `specs/programming/code.md` — conventions for program implementations.
 - `specs/programming/content.md` — content requirements for programming specifications.
 - `specs/programming/dto.md` — the responsibilities and ownership of data transfer objects in a DTO-centric architecture.
+- `specs/programming/errors.md` — language-independent conventions for classifying, representing, propagating, and reporting failures and non-fatal problems.
 - `specs/programming/modules_and_roles.md` — how projects organize source files and code elements by module and role.
 - `specs/programming/postgresql.md` — conventions for relational schema design and SQL in PostgreSQL.
 - `specs/programming/tests.md` — conventions for organizing automated software tests and verifying program behavior.
+- `specs/python/errors.exceptions.md` — the representation and propagation of failures through typed Python exceptions.
 - `specs/python/language.md` — language-level implementation conventions for Python source code.
 - `specs/python/libs/pydantic.dto_foundation.md` — how projects use a shared Pydantic base class for their DTOs.
 - `specs/python/libs/pydantic.md` — conventions for defining and using Pydantic models.
@@ -688,6 +690,25 @@ The content of programming specifications is out of scope.
 Programming specifications MUST be applied to newly written code.
 Existing implementations and artifacts MUST NOT be changed retroactively to conform to a programming specification unless the developer explicitly requests the change.
 This restriction applies regardless of how the change is made, including when it is carried out by newly written code.
+
+## Naming
+
+These conventions apply to names chosen by the project.
+
+Names of code elements SHOULD identify the concepts they represent or the responsibilities they own.
+Names SHOULD use established project terms.
+Names SHOULD be unambiguous in the context where they are used, including in relation to language and framework concepts.
+Module and source-file names SHOULD identify durable responsibilities rather than incidental implementation techniques.
+
+Type names SHOULD be singular when each instance or enum member represents one concept.
+Plural type names SHOULD identify collections or groups of related values.
+Enum member names SHOULD describe the meaning of the values they represent.
+
+Names that form part of a public interface or a persisted or externally exchanged representation SHOULD remain stable while the concepts they identify remain unchanged.
+Changes to those names MUST follow the applicable compatibility contract.
+
+**Example:** A type named `Shipment` represents one shipment, while `Shipments` can represent a collection of shipments.
+Both can belong to a module named `shipments`.
 
 ## Enums for closed sets
 
