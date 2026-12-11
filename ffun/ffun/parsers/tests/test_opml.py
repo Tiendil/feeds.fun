@@ -170,6 +170,45 @@ class TestExtractFeeds:
             uid=url_to_uid(expected_url),
         )
 
+    def test_opml_with_rss_outline_without_xml_url(self) -> None:
+        content = """
+<opml version="2.0">
+<body>
+  <outline type="rss" text="Some feed" title="Some feed" />
+</body>
+</opml>
+        """
+
+        with pytest.raises(errors.OPMLNoFeedUrl):
+            extract_feeds(content)
+
+    def test_opml_with_empty_xml_url(self) -> None:
+        content = """
+<opml version="2.0">
+<body>
+  <outline type="rss" text="Some feed" title="Some feed" xmlUrl=" " />
+</body>
+</opml>
+        """
+
+        with pytest.raises(errors.OPMLNoFeedUrl):
+            extract_feeds(content)
+
+    def test_opml_with_nested_rss_outline_without_xml_url(self) -> None:
+        content = """
+<opml version="2.0">
+<body>
+  <outline text="Subscriptions" title="Subscriptions">
+    <outline type="rss" xmlUrl="https://example.com/feed" />
+    <outline type="rss" text="Broken feed" />
+  </outline>
+</body>
+</opml>
+        """
+
+        with pytest.raises(errors.MalformedOPML):
+            extract_feeds(content)
+
 
 class TestExtractBody:
 
