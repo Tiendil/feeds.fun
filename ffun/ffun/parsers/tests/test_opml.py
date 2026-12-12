@@ -1,7 +1,7 @@
 import pytest
 
 from ffun.core.tests.helpers import assert_compare_xml
-from ffun.domain.entities import FeedUrl
+from ffun.domain.entities import FeedId, FeedUrl, SourceId
 from ffun.domain.urls import str_to_resource_url, url_to_uid
 from ffun.feeds.entities import Feed
 from ffun.parsers import errors
@@ -21,6 +21,30 @@ class TestCreateOpml:
         expected_content = f'<opml version="2.0"><head><title>Your subscriptions in feeds.fun</title></head><body><outline title="uncategorized" text="uncategorized"><outline title="{feeds[0].title}" text="{feeds[0].title}" type="rss" xmlUrl="{feeds[0].url}" /><outline title="{feeds[1].title}" text="{feeds[1].title}" type="rss" xmlUrl="{feeds[1].url}" /></outline></body></opml>'  # noqa: E501
 
         assert_compare_xml(content, expected_content.strip())
+
+    def test_does_not_reorder_the_input(self) -> None:
+        feeds = [
+            Feed(
+                id=FeedId("00000000-0000-0000-0000-000000000002"),
+                source_id=SourceId("00000000-0000-0000-0000-000000000010"),
+                url=FeedUrl(str_to_resource_url("https://example.com/feed-b")),
+                title="Feed B",
+                description="",
+            ),
+            Feed(
+                id=FeedId("00000000-0000-0000-0000-000000000001"),
+                source_id=SourceId("00000000-0000-0000-0000-000000000010"),
+                url=FeedUrl(str_to_resource_url("https://example.com/feed-a")),
+                title="Feed A",
+                description="",
+            ),
+        ]
+        original_order = list(feeds)
+
+        content = create_opml(feeds)
+
+        assert feeds == original_order
+        assert content.index("Feed A") < content.index("Feed B")
 
 
 class TestExtractFeeds:
