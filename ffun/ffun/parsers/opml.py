@@ -59,7 +59,7 @@ def _extract_rss_feed(outline: ET.Element) -> FeedInfo | None:
     return FeedInfo(
         url=feed_url,
         site_url=site_url,
-        title=outline.attrib.get("title", ""),
+        title=outline.attrib.get("title") or outline.attrib.get("text", ""),
         description="",
         entries=[],
         uid=url_to_uid(feed_url),
