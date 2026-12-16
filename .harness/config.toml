@@ -1,6 +1,6 @@
 [skills]
 root = ".agents/skills"
-shared = ["session"]
+shared = ["session", "harness-maintenance"]
 
 [specifications]
 root = "specs"
@@ -38,7 +38,7 @@ fragments = [
 
 [repository]
 url = "git@github.com:Tiendil/harness.git"
-ref = "main"
+ref = "features/feeds-fun-changes"
 
 [codex]
 # Enable selected shared MCP servers when generating .codex/config.toml.
