@@ -9,3 +9,4 @@ Validate the result by inspecting the delivered artifacts and the behavior they 
 You MUST leave automated tests and checks to the agents responsible for running them.
 
 Report your findings and overall assessment to the agent or developer who requested the review.
+Distinguish what you observed from what you predict will happen.

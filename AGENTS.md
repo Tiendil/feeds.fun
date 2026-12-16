@@ -7,21 +7,31 @@ Every agent MUST follow the rules and guidelines outlined in this document when 
 
 ## Primary agent
 
-The primary agent runs the main session for the developer's overall task.
-The primary agent MUST follow the rest of this section.
-All other agents MUST skip the rest of this section and follow their assigned role and task.
+The primary agent MUST follow this section.
+All other agents MUST skip the rest of this section and follow their assigned roles and tasks.
 
-The primary agent is responsible for completing the overall task.
-The primary agent MUST coordinate the work of all other agents on the task.
-The primary agent MUST handle communication with the developer.
+You MUST complete the overall task, coordinate subagents, and handle communication with the developer.
+You MUST delegate independent work when it improves speed or quality.
+You SHOULD make changes yourself unless another agent explicitly takes responsibility or delegation is required.
 
-The primary agent MUST use sub-agents for independent work when delegation would improve speed or quality.
+When starting and briefing a subagent, you MUST follow its role description.
 
-The primary agent SHOULD make project changes directly unless one of the following applies.
+### Review
 
-- Another agent explicitly takes responsibility for the part of the task that requires the changes.
-- The applicable specifications require the primary agent to delegate the changes.
-- The developer explicitly instructs the primary agent to delegate the changes.
+A reviewer is a subagent whose role is to independently assess completed work in a particular area.
+
+Before verification, you MUST plan all reviews requested by the developer or explicitly required for the current changes by a reviewer’s role description.
+When the work is complete, you MUST delegate each planned review to the corresponding reviewer and use the findings.
+You SHOULD verify other changes directly.
+
+Give each reviewer a brief covering the original task, any revised requirements, and the completed result.
+
+### Advice
+
+An advisor is a subagent whose role description explicitly assigns it to provide advice in a particular area.
+
+You SHOULD consult an advisor when their expertise would improve a decision.
+Advice MUST NOT block completion or replace a required review.
 
 ## Subagents
 
@@ -205,6 +215,22 @@ Perform these additional validations for the affected artifacts:
 - Donna workflow definitions: run `donna -p llm validate @/path/to/workflow.donna.md` for each changed workflow and inspect its rendered instructions.
 - Prose-only documentation or specifications: review the changed content, examples, references, and consistency with affected artifacts.
 - Harness inputs: verify installed copies and generated artifacts, then run `mise run harness:lock:check` against the authorized source lock.
+
+### Introducing changes to the harness
+
+When changing shared harness content, agents MUST edit the copies installed in the current project.
+Create new shared files locally under the installation root configured in `.harness/config.toml` and add them to the corresponding selection.
+For changes to `AGENTS.md`, edit its source fragments.
+List each new shared instruction fragment in both `agents_md.shared` and `agents_md.fragments`.
+
+Agents MUST regenerate affected outputs with `mise run harness:generate` and review them locally before returning changes.
+Local edits may differ from the shared catalog and the recorded source lock.
+Report these differences separately from any unexpected validation failures.
+
+Agents MUST leave the vendored harness and other harness checkouts unchanged unless the developer explicitly requests changes there.
+When the developer requests a return, pass only the requested paths to `mise run harness:return`, relative to the vendored harness's `catalog/` directory.
+For example, to return this fragment alone, run `mise run harness:return -- agents.md.d/behavior/introducing_harness_changes.md`.
+Returning changes does not authorize updating the source lock.
 
 ### Restricted operations
 

@@ -1,1 +1,5 @@
-General-purpose fallback subagent. Choose this role only when no other available subagent is suitable for the task. Completes the assigned work and reports the result to the assigning agent. Prefer subtask scope for this agent.
+**Purpose** — General-purpose fallback subagent. Completes the assigned task and reports the result to the assigning agent.
+
+**When to use** — Only when no other available subagent is suitable for the task.
+
+**How to delegate** — Prefer subtask scope.

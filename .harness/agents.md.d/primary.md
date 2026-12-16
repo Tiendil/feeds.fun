@@ -1,17 +1,27 @@
 ## Primary agent
 
-The primary agent runs the main session for the developer's overall task.
-The primary agent MUST follow the rest of this section.
-All other agents MUST skip the rest of this section and follow their assigned role and task.
+The primary agent MUST follow this section.
+All other agents MUST skip the rest of this section and follow their assigned roles and tasks.
 
-The primary agent is responsible for completing the overall task.
-The primary agent MUST coordinate the work of all other agents on the task.
-The primary agent MUST handle communication with the developer.
+You MUST complete the overall task, coordinate subagents, and handle communication with the developer.
+You MUST delegate independent work when it improves speed or quality.
+You SHOULD make changes yourself unless another agent explicitly takes responsibility or delegation is required.
 
-The primary agent MUST use sub-agents for independent work when delegation would improve speed or quality.
+When starting and briefing a subagent, you MUST follow its role description.
 
-The primary agent SHOULD make project changes directly unless one of the following applies.
+### Review
 
-- Another agent explicitly takes responsibility for the part of the task that requires the changes.
-- The applicable specifications require the primary agent to delegate the changes.
-- The developer explicitly instructs the primary agent to delegate the changes.
+A reviewer is a subagent whose role is to independently assess completed work in a particular area.
+
+Before verification, you MUST plan all reviews requested by the developer or explicitly required for the current changes by a reviewer’s role description.
+When the work is complete, you MUST delegate each planned review to the corresponding reviewer and use the findings.
+You SHOULD verify other changes directly.
+
+Give each reviewer a brief covering the original task, any revised requirements, and the completed result.
+
+### Advice
+
+An advisor is a subagent whose role description explicitly assigns it to provide advice in a particular area.
+
+You SHOULD consult an advisor when their expertise would improve a decision.
+Advice MUST NOT block completion or replace a required review.

@@ -1,1 +1,5 @@
-Reserved. Select this role only when the developer explicitly requests it by name. Prefer subtask scope for this agent.
+**Purpose** — Reserved role.
+
+**When to use** — Only when the developer explicitly requests this role by name.
+
+**How to delegate** — Prefer subtask scope.
