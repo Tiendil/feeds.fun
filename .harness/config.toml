@@ -38,7 +38,7 @@ fragments = [
 
 [repository]
 url = "git@github.com:Tiendil/harness.git"
-ref = "features/feeds-fun-changes"
+ref = "main"
 
 [codex]
 # Enable selected shared MCP servers when generating .codex/config.toml.
