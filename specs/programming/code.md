@@ -84,6 +84,12 @@ Callers MUST NOT rely on behavior outside the interface’s contract, including 
 
 A module MAY expose a public interface before it has production callers if a current requirement calls for the capability and direct tests verify the interface’s documented contract.
 
+### Visibility
+
+A code element's visibility MUST follow its intended interface contract.
+Private visibility MUST express an intentional restriction on use outside the element's owning scope.
+The absence of current external callers MUST NOT by itself justify private visibility.
+
 ## Types at module boundaries
 
 Where the language supports distinct types, structured application values MUST have explicit types before crossing a module boundary.

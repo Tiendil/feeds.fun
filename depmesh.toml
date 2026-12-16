@@ -1,659 +1,190 @@
-version = 1
+version = 2
 
-#############################
-# Relation: tested_by / tests
-#############################
+[filesets]
+specifications = "@/specs/**/*.md"
+meta_specs = '''
+  @/specs/meta/format.md
+  | @/specs/meta/content.md
+  | @/specs/meta/directories.md
+  | @/specs/meta/dictionary.md
+  | @/specs/meta/language.md
+'''
+backend_specs = "@/specs/backend/**/*.md"
+frontend_specs = "@/specs/frontend/**/*.md"
+python_specs = "@/specs/python/**/*.md"
+typescript_specs = "@/specs/typescript/**/*.md"
+"spec.meta.backend_modules" = "@/specs/meta/backend_modules.md"
+software_specs = '''
+  backend_specs | frontend_specs | python_specs | typescript_specs
+  | @/specs/behavior/**/*.md
+  | @/specs/programming/**/*.md
+  | spec.meta.backend_modules
+'''
 
-[[relations]]
-id = "tested_by"
+"spec.programming.code" = "@/specs/programming/code.md"
+"spec.programming.content" = "@/specs/programming/content.md"
+"spec.programming.dto" = "@/specs/programming/dto.md"
+"spec.programming.errors" = "@/specs/programming/errors.md"
+"spec.programming.modules_roles" = "@/specs/programming/modules_and_roles.md"
+"spec.programming.postgresql" = "@/specs/programming/postgresql.md"
+"spec.programming.tests" = "@/specs/programming/tests.md"
+"spec.python.exceptions" = "@/specs/python/errors.exceptions.md"
+"spec.python.dto_foundation" = "@/specs/python/libs/pydantic.dto_foundation.md"
+"spec.python.tests" = "@/specs/python/tests.md"
+"spec.python.pytest" = "@/specs/python/libs/pytest.md"
+"spec.typescript.tests" = "@/specs/typescript/tests.md"
+"spec.typescript.vitest" = "@/specs/typescript/libs/vitest.md"
+"spec.backend.layout" = "@/specs/backend/modules_and_roles.md"
+"spec.backend.db" = "@/specs/backend/db.md"
+"spec.backend.errors" = "@/specs/backend/errors.md"
+"spec.backend.roles.domain" = "@/specs/backend/roles/domain.md"
+"spec.backend.roles.entities" = "@/specs/backend/roles/entities.md"
+"spec.backend.roles.errors" = "@/specs/backend/roles/errors.md"
+"spec.backend.roles.operations" = "@/specs/backend/roles/operations.md"
+"spec.backend.roles.settings" = "@/specs/backend/roles/settings.md"
+"spec.backend.roles.tests" = "@/specs/backend/roles/tests.md"
+"spec.frontend.logic" = "@/specs/frontend/modules/logic.md"
+"spec.frontend.roles.tests" = "@/specs/frontend/roles/tests.md"
+"spec.behavior.cli" = "@/specs/behavior/cli.md"
+"spec.behavior.ui_click_tracking" = "@/specs/behavior/ui_click_tracking.md"
+"spec.documentation.readme" = "@/specs/documentation/readme.md"
+"spec.documentation.changelog" = "@/specs/documentation/changelog.md"
+
+# The backend adopts the exception strategy separately from general Python conventions.
+python_conventions = "python_specs - spec.python.exceptions"
+backend_architecture = "@/specs/backend/*.md"
+frontend_architecture = "@/specs/frontend/*.md"
+backend_code_specs = '''
+  backend_architecture
+  | spec.backend.roles.errors | spec.backend.roles.settings
+  | spec.programming.dto | spec.programming.errors | spec.programming.postgresql
+  | spec.python.exceptions
+'''
+test_specs = '''
+  spec.backend.layout | spec.backend.roles.tests | spec.frontend.roles.tests
+  | spec.python.tests | spec.python.pytest | spec.typescript.tests | spec.typescript.vitest
+'''
+
+backend_python = "@/ffun/ffun/**/*.py"
+backend_tests = "@/ffun/ffun/**/tests/**/*.py"
+backend_test_setup = "@/ffun/ffun/conftest.py | @/ffun/ffun/pytest_plugin.py"
+backend_production = "backend_python - (backend_tests | @/ffun/ffun/**/migrations/*.py)"
+# Only declared modules own Domain files. Discover the nested SPA file only if it exists.
+backend_domains = '@/ffun/ffun/*/domain.py | glob("@/ffun/ffun/api/spa/domain.py")'
+backend_entities = "@/ffun/ffun/**/entities.py"
+backend_operations = "@/ffun/ffun/**/operations.py"
+backend_cli = "@/ffun/ffun/cli/**/*.py"
+backend_layout_consumers = "@/AGENTS.md | @/depmesh.toml | @/ffun/tach.toml"
+backend_tracking = '''
+  @/ffun/ffun/api/spa/front_events.py
+  | @/ffun/ffun/api/spa/entities.py
+  | @/ffun/ffun/api/spa/http_handlers.py
+  | @/ffun/ffun/api/spa/tests/**/*.py
+'''
+
+frontend_typescript = "@/site/src/**/*.ts"
+frontend_vue = "@/site/src/**/*.vue"
+frontend_code = "frontend_typescript | frontend_vue"
+frontend_sources = "frontend_code | @/site/src/**/*.css | @/site/src/**/*.png | @/site/src/**/*.ico"
+frontend_logic = "@/site/src/logic/**"
+frontend_tests = "@/site/src/**/tests/**"
+frontend_unit_tests = "@/site/src/**/*.test.ts"
+frontend_modules = "@/site/src/logic/*.ts | @/site/src/stores/*.ts"
+frontend_components = "frontend_vue - (@/site/src/App.vue | @/site/src/views/**/*.vue)"
+component_registry = "@/site/src/main.ts"
+component_registration_test = "@/site/src/tests/componentRegistration.test.ts"
+
+python_utilities = "@/bin/**/*.py | @/feeds_collections/**/*.py"
+project_typescript = "frontend_typescript | @/site/*.ts"
+project_code = '''
+  @/ffun/**/*.py | python_utilities | @/bin/**/*.sh
+  | project_typescript | frontend_vue | @/site/*.js
+  | @/mise.toml | @/.mise/tasks/*.toml
+'''
+readme = "@/README.md"
+changelog = "@/CHANGELOG.md | @/changes/*.md"
+
+[filesets.backend_module_specs]
+files = "@/specs/backend/modules/{*module}.md"
+properties = { module = "{module}" }
+
+[filesets.backend_module_files]
+files = "@/ffun/ffun/{*module}/**/*.py"
+properties = { module = "{module}" }
+
+[filesets.cli_family_specs]
+files = "@/specs/behavior/cli/{*command}.md"
+properties = { command = "{command}" }
+
+[filesets.cli_commands]
+files = "@/ffun/ffun/cli/commands/{*command}.py"
+properties = { command = "{command}" }
+
+[filesets.cli_command_tests]
+files = "@/ffun/ffun/cli/commands/tests/test_{*command}.py"
+properties = { command = "{command}" }
+
+# Match sibling modules, including package initializers and modules in the root package.
+[filesets.backend_named_tests]
+files = "@/ffun/ffun/{**package_path}/tests/test_{*module}.py"
+properties = { named_for = "@/ffun/ffun/{package_path?}/{module}.py" }
+
+[filesets.frontend_named_tests]
+files = "@/site/src/{*area}/tests/{*module}.test.ts"
+properties = { named_for = "@/site/src/{area}/{module}.ts" }
+
+[relations.tested_by]
+reverse_id = "tests"
 description = "Tests that verify the artifact."
+reverse_description = "Artifacts verified by the test."
+rules = [
+  "backend_production[identity=$P] => backend_named_tests[named_for=$P]",
+  "frontend_modules[identity=$P] => frontend_named_tests[named_for=$P]",
+  "component_registry | frontend_components => component_registration_test",
+]
 
-[[relations]]
-id = "tests"
-description = "Artifacts verified by the test."
-
-# Backend modules, including package initializers, are verified by sibling tests/test_<module>.py files.
-# Allow an empty package capture for modules in the root package.
-[[rules]]
-relation = "tested_by"
-input = { type = "all", items = [
-  { type = "glob", pattern = "@/ffun/ffun/{**package_path}/{*module}.py" },
-  { type = "not", item = { type = "glob", pattern = "@/ffun/ffun/**/tests/**/*.py" } },
-  { type = "not", item = { type = "glob", pattern = "@/ffun/ffun/**/migrations/*.py" } },
-] }
-output = { type = "files", pattern = "@/ffun/ffun/{package_path?}/tests/test_{module}.py" }
-
-# Backend tests/test_<module>.py files map back to the existing modules they verify.
-[[rules]]
-relation = "tests"
-input = { type = "all", items = [
-  { type = "glob", pattern = "@/ffun/ffun/{**package_path}/tests/test_{*module}.py" },
-  { type = "not", item = { type = "glob", pattern = "@/ffun/ffun/**/tests/**/tests/*.py" } },
-] }
-output = { type = "files", pattern = "@/ffun/ffun/{package_path?}/{module}.py" }
-
-# Frontend logic and store modules are verified by matching sibling tests/*.test.ts files.
-[[rules]]
-relation = "tested_by"
-input = { type = "all", items = [
-  { type = "glob", pattern = "@/site/src/{*area}/{*module}.ts" },
-  { type = "any", items = [
-    { type = "glob", pattern = "@/site/src/logic/*.ts" },
-    { type = "glob", pattern = "@/site/src/stores/*.ts" },
-  ] },
-] }
-output = { type = "files", pattern = "@/site/src/{area}/tests/{module}.test.ts" }
-
-# Frontend logic and store tests map back to the module they verify.
-[[rules]]
-relation = "tests"
-input = { type = "all", items = [
-  { type = "glob", pattern = "@/site/src/{*area}/tests/{*module}.test.ts" },
-  { type = "any", items = [
-    { type = "glob", pattern = "@/site/src/logic/tests/*.test.ts" },
-    { type = "glob", pattern = "@/site/src/stores/tests/*.test.ts" },
-  ] },
-] }
-output = { type = "list", artifacts = ["@/site/src/{area}/{module}.ts"] }
-
-# Frontend application components and the global registry are verified by the component registration architecture test.
-[[rules]]
-relation = "tested_by"
-input = { type = "any", items = [
-  { type = "one_of", artifacts = ["@/site/src/main.ts"] },
-  { type = "all", items = [
-    { type = "glob", pattern = "@/site/src/**/*.vue" },
-    { type = "not", item = { type = "one_of", artifacts = ["@/site/src/App.vue"] } },
-    { type = "not", item = { type = "glob", pattern = "@/site/src/views/**/*.vue" } },
-  ] },
-] }
-output = { type = "list", artifacts = ["@/site/src/tests/componentRegistration.test.ts"] }
-
-# The component registration architecture test maps back to the global registry and every application component.
-[[rules]]
-relation = "tests"
-input = { type = "one_of", artifacts = ["@/site/src/tests/componentRegistration.test.ts"] }
-output = { type = "union", items = [
-  { type = "list", artifacts = ["@/site/src/main.ts"] },
-  { type = "difference", include = { type = "files", pattern = "@/site/src/**/*.vue" }, exclude = { type = "union", items = [
-    { type = "list", artifacts = ["@/site/src/App.vue"] },
-    { type = "files", pattern = "@/site/src/views/**/*.vue" },
-  ] } },
-] }
-
-################################
-# Relation: governed_by / governs
-################################
-
-[[relations]]
-id = "governed_by"
-description = "Specifications that apply to the artifact."
-
-[[relations]]
-id = "governs"
+[relations.governs]
+reverse_id = "governed_by"
 description = "Artifacts governed by the specification."
-
-# Every specification, including copied specifications, is governed by the general meta specifications.
-[[rules]]
-relation = "governed_by"
-input = { type = "glob", pattern = "@/specs/**/*.md" }
-output = { type = "list", artifacts = [
-  "@/specs/meta/format.md",
-  "@/specs/meta/content.md",
-  "@/specs/meta/directories.md",
-  "@/specs/meta/dictionary.md",
-  "@/specs/meta/language.md",
-] }
-
-# General meta specifications govern every specification document.
-[[rules]]
-relation = "governs"
-input = { type = "one_of", artifacts = [
-  "@/specs/meta/format.md",
-  "@/specs/meta/content.md",
-  "@/specs/meta/directories.md",
-  "@/specs/meta/dictionary.md",
-  "@/specs/meta/language.md",
-] }
-output = { type = "files", pattern = "@/specs/**/*.md" }
-
-# Software specifications are additionally governed by programming content requirements.
-[[rules]]
-relation = "governed_by"
-input = { type = "any", items = [
-  { type = "glob", pattern = "@/specs/backend/**/*.md" },
-  { type = "glob", pattern = "@/specs/frontend/**/*.md" },
-  { type = "glob", pattern = "@/specs/behavior/**/*.md" },
-  { type = "glob", pattern = "@/specs/programming/**/*.md" },
-  { type = "glob", pattern = "@/specs/python/**/*.md" },
-  { type = "glob", pattern = "@/specs/typescript/**/*.md" },
-  { type = "one_of", artifacts = ["@/specs/meta/backend_modules.md"] },
-] }
-output = { type = "list", artifacts = ["@/specs/programming/content.md"] }
-
-# Programming content requirements govern software specifications, including copied specifications.
-[[rules]]
-relation = "governs"
-input = { type = "one_of", artifacts = ["@/specs/programming/content.md"] }
-output = { type = "union", items = [
-  { type = "files", pattern = "@/specs/backend/**/*.md" },
-  { type = "files", pattern = "@/specs/frontend/**/*.md" },
-  { type = "files", pattern = "@/specs/behavior/**/*.md" },
-  { type = "files", pattern = "@/specs/programming/**/*.md" },
-  { type = "files", pattern = "@/specs/python/**/*.md" },
-  { type = "files", pattern = "@/specs/typescript/**/*.md" },
-  { type = "list", artifacts = ["@/specs/meta/backend_modules.md"] },
-] }
-
-# The shared modules and roles spec governs all backend and frontend architecture specs.
-[[rules]]
-relation = "governed_by"
-input = { type = "any", items = [
-  { type = "glob", pattern = "@/specs/backend/**/*.md" },
-  { type = "glob", pattern = "@/specs/frontend/**/*.md" },
-] }
-output = { type = "list", artifacts = ["@/specs/programming/modules_and_roles.md"] }
-
-[[rules]]
-relation = "governs"
-input = { type = "one_of", artifacts = ["@/specs/programming/modules_and_roles.md"] }
-output = { type = "union", items = [
-  { type = "files", pattern = "@/specs/backend/**/*.md" },
-  { type = "files", pattern = "@/specs/frontend/**/*.md" },
-] }
-
-# Common error conventions govern the exception specification and the backend error architecture.
-[[rules]]
-relation = "governed_by"
-input = { type = "one_of", artifacts = [
-  "@/specs/python/errors.exceptions.md",
-  "@/specs/backend/errors.md",
-  "@/specs/backend/roles/errors.md",
-] }
-output = { type = "list", artifacts = ["@/specs/programming/errors.md"] }
-
-[[rules]]
-relation = "governs"
-input = { type = "one_of", artifacts = ["@/specs/programming/errors.md"] }
-output = { type = "list", artifacts = [
-  "@/specs/python/errors.exceptions.md",
-  "@/specs/backend/errors.md",
-  "@/specs/backend/roles/errors.md",
-] }
-
-# The exception specification governs backend error architecture and error hierarchy.
-[[rules]]
-relation = "governed_by"
-input = { type = "one_of", artifacts = [
-  "@/specs/backend/errors.md",
-  "@/specs/backend/roles/errors.md",
-] }
-output = { type = "list", artifacts = ["@/specs/python/errors.exceptions.md"] }
-
-[[rules]]
-relation = "governs"
-input = { type = "one_of", artifacts = ["@/specs/python/errors.exceptions.md"] }
-output = { type = "list", artifacts = [
-  "@/specs/backend/errors.md",
-  "@/specs/backend/roles/errors.md",
-] }
-
-# Copied code conventions apply to backend, frontend, repository utility source code, and DTO conventions.
-[[rules]]
-relation = "governed_by"
-input = { type = "any", items = [
-  { type = "glob", pattern = "@/ffun/**/*.py" },
-  { type = "glob", pattern = "@/site/src/**/*.ts" },
-  { type = "glob", pattern = "@/site/src/**/*.vue" },
-  { type = "glob", pattern = "@/site/*.ts" },
-  { type = "glob", pattern = "@/site/*.js" },
-  { type = "glob", pattern = "@/bin/**/*.py" },
-  { type = "glob", pattern = "@/bin/**/*.sh" },
-  { type = "glob", pattern = "@/feeds_collections/**/*.py" },
-  { type = "one_of", artifacts = ["@/mise.toml", "@/specs/programming/dto.md"] },
-  { type = "glob", pattern = "@/.mise/tasks/*.toml" },
-] }
-output = { type = "list", artifacts = ["@/specs/programming/code.md"] }
-
-# Copied code conventions govern project source code and DTO conventions.
-[[rules]]
-relation = "governs"
-input = { type = "one_of", artifacts = ["@/specs/programming/code.md"] }
-output = { type = "union", items = [
-  { type = "files", pattern = "@/ffun/**/*.py" },
-  { type = "files", pattern = "@/site/src/**/*.ts" },
-  { type = "files", pattern = "@/site/src/**/*.vue" },
-  { type = "files", pattern = "@/site/*.ts" },
-  { type = "files", pattern = "@/site/*.js" },
-  { type = "files", pattern = "@/bin/**/*.py" },
-  { type = "files", pattern = "@/bin/**/*.sh" },
-  { type = "files", pattern = "@/feeds_collections/**/*.py" },
-  { type = "list", artifacts = ["@/mise.toml", "@/specs/programming/dto.md"] },
-  { type = "files", pattern = "@/.mise/tasks/*.toml" },
-] }
-
-# Python specifications other than the backend exception architecture govern project Python files and the backend layout.
-[[rules]]
-relation = "governed_by"
-input = { type = "any", items = [
-  { type = "glob", pattern = "@/ffun/ffun/**/*.py" },
-  { type = "glob", pattern = "@/bin/**/*.py" },
-  { type = "glob", pattern = "@/feeds_collections/**/*.py" },
-  { type = "one_of", artifacts = ["@/specs/backend/modules_and_roles.md"] },
-] }
-output = { type = "difference", include = { type = "files", pattern = "@/specs/python/**/*.md" }, exclude = { type = "list", artifacts = ["@/specs/python/errors.exceptions.md"] } }
-
-[[rules]]
-relation = "governs"
-input = { type = "all", items = [
-  { type = "glob", pattern = "@/specs/python/**/*.md" },
-  { type = "not", item = { type = "one_of", artifacts = ["@/specs/python/errors.exceptions.md"] } },
-] }
-output = { type = "union", items = [
-  { type = "files", pattern = "@/ffun/ffun/**/*.py" },
-  { type = "files", pattern = "@/bin/**/*.py" },
-  { type = "files", pattern = "@/feeds_collections/**/*.py" },
-  { type = "list", artifacts = ["@/specs/backend/modules_and_roles.md"] },
-] }
-
-# TypeScript specifications govern project TypeScript files and the frontend test architecture.
-[[rules]]
-relation = "governed_by"
-input = { type = "any", items = [
-  { type = "glob", pattern = "@/site/src/**/*.ts" },
-  { type = "glob", pattern = "@/site/*.ts" },
-  { type = "one_of", artifacts = ["@/specs/frontend/roles/tests.md"] },
-] }
-output = { type = "files", pattern = "@/specs/typescript/**/*.md" }
-
-[[rules]]
-relation = "governs"
-input = { type = "glob", pattern = "@/specs/typescript/**/*.md" }
-output = { type = "union", items = [
-  { type = "files", pattern = "@/site/src/**/*.ts" },
-  { type = "files", pattern = "@/site/*.ts" },
-  { type = "list", artifacts = ["@/specs/frontend/roles/tests.md"] },
-] }
-
-# The Pydantic DTO foundation follows the shared DTO architecture.
-[[rules]]
-relation = "governed_by"
-input = { type = "one_of", artifacts = ["@/specs/python/libs/pydantic.dto_foundation.md"] }
-output = { type = "list", artifacts = ["@/specs/programming/dto.md"] }
-
-[[rules]]
-relation = "governs"
-input = { type = "one_of", artifacts = ["@/specs/programming/dto.md"] }
-output = { type = "list", artifacts = ["@/specs/python/libs/pydantic.dto_foundation.md"] }
-
-# Shared test conventions govern both test suites, test setup, and test architecture and language specifications.
-[[rules]]
-relation = "governed_by"
-input = { type = "any", items = [
-  { type = "glob", pattern = "@/ffun/ffun/**/tests/**/*.py" },
-  { type = "glob", pattern = "@/site/src/**/*.test.ts" },
-  { type = "one_of", artifacts = [
-    "@/ffun/ffun/conftest.py",
-    "@/ffun/ffun/pytest_plugin.py",
-    "@/specs/backend/modules_and_roles.md",
-    "@/specs/backend/roles/tests.md",
-    "@/specs/frontend/roles/tests.md",
-    "@/specs/python/tests.md",
-    "@/specs/python/libs/pytest.md",
-    "@/specs/typescript/tests.md",
-    "@/specs/typescript/libs/vitest.md",
-  ] },
-] }
-output = { type = "list", artifacts = ["@/specs/programming/tests.md"] }
-
-[[rules]]
-relation = "governs"
-input = { type = "one_of", artifacts = ["@/specs/programming/tests.md"] }
-output = { type = "union", items = [
-  { type = "files", pattern = "@/ffun/ffun/**/tests/**/*.py" },
-  { type = "files", pattern = "@/site/src/**/*.test.ts" },
-  { type = "list", artifacts = [
-    "@/ffun/ffun/conftest.py",
-    "@/ffun/ffun/pytest_plugin.py",
-    "@/specs/backend/modules_and_roles.md",
-    "@/specs/backend/roles/tests.md",
-    "@/specs/frontend/roles/tests.md",
-    "@/specs/python/tests.md",
-    "@/specs/python/libs/pytest.md",
-    "@/specs/typescript/tests.md",
-    "@/specs/typescript/libs/vitest.md",
-  ] },
-] }
-
-# Pytest conventions follow the shared Python testing conventions.
-[[rules]]
-relation = "governed_by"
-input = { type = "one_of", artifacts = ["@/specs/python/libs/pytest.md"] }
-output = { type = "list", artifacts = ["@/specs/python/tests.md"] }
-
-[[rules]]
-relation = "governs"
-input = { type = "one_of", artifacts = ["@/specs/python/tests.md"] }
-output = { type = "list", artifacts = ["@/specs/python/libs/pytest.md"] }
-
-# Vitest conventions follow the shared TypeScript testing conventions.
-[[rules]]
-relation = "governed_by"
-input = { type = "one_of", artifacts = ["@/specs/typescript/libs/vitest.md"] }
-output = { type = "list", artifacts = ["@/specs/typescript/tests.md"] }
-
-[[rules]]
-relation = "governs"
-input = { type = "one_of", artifacts = ["@/specs/typescript/tests.md"] }
-output = { type = "list", artifacts = ["@/specs/typescript/libs/vitest.md"] }
-
-# CLI command-family specifications are governed by shared CLI behavior.
-[[rules]]
-relation = "governed_by"
-input = { type = "glob", pattern = "@/specs/behavior/cli/*.md" }
-output = { type = "list", artifacts = ["@/specs/behavior/cli.md"] }
-
-# Shared CLI behavior governs every command-family specification.
-[[rules]]
-relation = "governs"
-input = { type = "one_of", artifacts = ["@/specs/behavior/cli.md"] }
-output = { type = "files", pattern = "@/specs/behavior/cli/*.md" }
-
-# CLI command-family specifications are governed by matching backend module specifications when they exist.
-[[rules]]
-relation = "governed_by"
-input = { type = "glob", pattern = "@/specs/behavior/cli/{*module}.md" }
-output = { type = "files", pattern = "@/specs/backend/modules/{module}.md" }
-
-# Backend module specifications govern matching CLI command-family specifications when they exist.
-[[rules]]
-relation = "governs"
-input = { type = "glob", pattern = "@/specs/backend/modules/{*module}.md" }
-output = { type = "files", pattern = "@/specs/behavior/cli/{module}.md" }
-
-# Backend module specifications are additionally governed by their common structure requirements.
-[[rules]]
-relation = "governed_by"
-input = { type = "glob", pattern = "@/specs/backend/modules/*.md" }
-output = { type = "list", artifacts = ["@/specs/meta/backend_modules.md"] }
-
-# The backend module specification requirements govern every backend module specification.
-[[rules]]
-relation = "governs"
-input = { type = "one_of", artifacts = ["@/specs/meta/backend_modules.md"] }
-output = { type = "files", pattern = "@/specs/backend/modules/*.md" }
-
-# Backend module specifications are governed by backend database architecture and PostgreSQL conventions.
-[[rules]]
-relation = "governed_by"
-input = { type = "glob", pattern = "@/specs/backend/modules/*.md" }
-output = { type = "list", artifacts = [
-  "@/specs/backend/db.md",
-  "@/specs/programming/postgresql.md",
-] }
-
-# Backend database architecture and PostgreSQL conventions govern backend module specifications.
-[[rules]]
-relation = "governs"
-input = { type = "one_of", artifacts = [
-  "@/specs/backend/db.md",
-  "@/specs/programming/postgresql.md",
-] }
-output = { type = "files", pattern = "@/specs/backend/modules/*.md" }
-
-# Backend Python files are governed by backend architecture and the shared programming rules the backend adopts.
-[[rules]]
-relation = "governed_by"
-input = { type = "glob", pattern = "@/ffun/ffun/**/*.py" }
-output = { type = "union", items = [
-  { type = "files", pattern = "@/specs/backend/*.md" },
-  { type = "list", artifacts = [
-    "@/specs/backend/roles/errors.md",
-    "@/specs/backend/roles/settings.md",
-    "@/specs/programming/dto.md",
-    "@/specs/programming/errors.md",
-    "@/specs/programming/postgresql.md",
-    "@/specs/python/errors.exceptions.md",
-  ] },
-] }
-
-# Backend architecture and the shared programming rules it adopts govern backend Python files.
-[[rules]]
-relation = "governs"
-input = { type = "any", items = [
-  { type = "glob", pattern = "@/specs/backend/*.md" },
-  { type = "one_of", artifacts = [
-    "@/specs/backend/roles/errors.md",
-    "@/specs/backend/roles/settings.md",
-    "@/specs/programming/dto.md",
-    "@/specs/programming/errors.md",
-    "@/specs/programming/postgresql.md",
-    "@/specs/python/errors.exceptions.md",
-  ] },
-] }
-output = { type = "files", pattern = "@/ffun/ffun/**/*.py" }
-
-# The Domain role spec applies to domain.py directly inside declared backend modules.
-[[rules]]
-relation = "governed_by"
-input = { type = "any", items = [
-  { type = "glob", pattern = "@/ffun/ffun/*/domain.py" },
-  { type = "one_of", artifacts = ["@/ffun/ffun/api/spa/domain.py"] },
-] }
-output = { type = "list", artifacts = ["@/specs/backend/roles/domain.md"] }
-
-[[rules]]
-relation = "governs"
-input = { type = "one_of", artifacts = ["@/specs/backend/roles/domain.md"] }
-output = { type = "union", items = [
-  { type = "files", pattern = "@/ffun/ffun/*/domain.py" },
-  { type = "files", pattern = "@/ffun/ffun/api/spa/domain.py" },
-] }
-
-# Link backend entities.py files to the Entities role spec.
-[[rules]]
-relation = "governed_by"
-input = { type = "glob", pattern = "@/ffun/ffun/**/entities.py" }
-output = { type = "list", artifacts = ["@/specs/backend/roles/entities.md"] }
-
-[[rules]]
-relation = "governs"
-input = { type = "one_of", artifacts = ["@/specs/backend/roles/entities.md"] }
-output = { type = "files", pattern = "@/ffun/ffun/**/entities.py" }
-
-# The Operations role spec applies to operations.py files in declared backend modules.
-[[rules]]
-relation = "governed_by"
-input = { type = "glob", pattern = "@/ffun/ffun/**/operations.py" }
-output = { type = "list", artifacts = ["@/specs/backend/roles/operations.md"] }
-
-[[rules]]
-relation = "governs"
-input = { type = "one_of", artifacts = ["@/specs/backend/roles/operations.md"] }
-output = { type = "files", pattern = "@/ffun/ffun/**/operations.py" }
-
-# The Tests role spec applies to Python files under backend tests directories.
-[[rules]]
-relation = "governed_by"
-input = { type = "glob", pattern = "@/ffun/ffun/**/tests/**/*.py" }
-output = { type = "list", artifacts = ["@/specs/backend/roles/tests.md"] }
-
-[[rules]]
-relation = "governs"
-input = { type = "one_of", artifacts = ["@/specs/backend/roles/tests.md"] }
-output = { type = "files", pattern = "@/ffun/ffun/**/tests/**/*.py" }
-
-# Backend CLI Python files are additionally governed by shared CLI behavior.
-[[rules]]
-relation = "governed_by"
-input = { type = "glob", pattern = "@/ffun/ffun/cli/**/*.py" }
-output = { type = "list", artifacts = ["@/specs/behavior/cli.md"] }
-
-# Shared CLI behavior governs all backend CLI Python files.
-[[rules]]
-relation = "governs"
-input = { type = "one_of", artifacts = ["@/specs/behavior/cli.md"] }
-output = { type = "files", pattern = "@/ffun/ffun/cli/**/*.py" }
-
-# CLI command modules are additionally governed by matching command-family specifications when they exist.
-[[rules]]
-relation = "governed_by"
-input = { type = "glob", pattern = "@/ffun/ffun/cli/commands/{*command}.py" }
-output = { type = "files", pattern = "@/specs/behavior/cli/{command}.md" }
-
-# CLI command-family specifications govern matching command modules when they exist.
-[[rules]]
-relation = "governs"
-input = { type = "glob", pattern = "@/specs/behavior/cli/{*command}.md" }
-output = { type = "files", pattern = "@/ffun/ffun/cli/commands/{command}.py" }
-
-# CLI command tests are additionally governed by matching command-family specifications when they exist.
-[[rules]]
-relation = "governed_by"
-input = { type = "glob", pattern = "@/ffun/ffun/cli/commands/tests/test_{*command}.py" }
-output = { type = "files", pattern = "@/specs/behavior/cli/{command}.md" }
-
-# CLI command-family specifications govern matching command tests when they exist.
-[[rules]]
-relation = "governs"
-input = { type = "glob", pattern = "@/specs/behavior/cli/{*command}.md" }
-output = { type = "files", pattern = "@/ffun/ffun/cli/commands/tests/test_{command}.py" }
-
-# Backend module Python files are additionally governed by a matching module spec when one exists.
-[[rules]]
-relation = "governed_by"
-input = { type = "glob", pattern = "@/ffun/ffun/{*module}/**/*.py" }
-output = { type = "files", pattern = "@/specs/backend/modules/{module}.md" }
-
-# A backend module spec governs all Python files in the matching module.
-[[rules]]
-relation = "governs"
-input = { type = "glob", pattern = "@/specs/backend/modules/{*module}.md" }
-output = { type = "files", pattern = "@/ffun/ffun/{module}/**/*.py" }
-
-# Frontend source files are governed by all frontend architecture specs.
-[[rules]]
-relation = "governed_by"
-input = { type = "any", items = [
-  { type = "glob", pattern = "@/site/src/**/*.ts" },
-  { type = "glob", pattern = "@/site/src/**/*.vue" },
-  { type = "glob", pattern = "@/site/src/**/*.css" },
-  { type = "glob", pattern = "@/site/src/**/*.png" },
-  { type = "glob", pattern = "@/site/src/**/*.ico" },
-] }
-output = { type = "files", pattern = "@/specs/frontend/*.md" }
-
-# Frontend architecture specs govern all frontend source files.
-[[rules]]
-relation = "governs"
-input = { type = "glob", pattern = "@/specs/frontend/*.md" }
-output = { type = "union", items = [
-  { type = "files", pattern = "@/site/src/**/*.ts" },
-  { type = "files", pattern = "@/site/src/**/*.vue" },
-  { type = "files", pattern = "@/site/src/**/*.css" },
-  { type = "files", pattern = "@/site/src/**/*.png" },
-  { type = "files", pattern = "@/site/src/**/*.ico" },
-] }
-
-# The frontend logic module specification governs its source files and tests.
-[[rules]]
-relation = "governed_by"
-input = { type = "glob", pattern = "@/site/src/logic/**" }
-output = { type = "list", artifacts = ["@/specs/frontend/modules/logic.md"] }
-
-[[rules]]
-relation = "governs"
-input = { type = "one_of", artifacts = ["@/specs/frontend/modules/logic.md"] }
-output = { type = "files", pattern = "@/site/src/logic/**" }
-
-# Files in frontend tests directories follow the frontend Tests role specification.
-[[rules]]
-relation = "governed_by"
-input = { type = "glob", pattern = "@/site/src/**/tests/**" }
-output = { type = "list", artifacts = ["@/specs/frontend/roles/tests.md"] }
-
-[[rules]]
-relation = "governs"
-input = { type = "one_of", artifacts = ["@/specs/frontend/roles/tests.md"] }
-output = { type = "files", pattern = "@/site/src/**/tests/**" }
-
-# UI click tracking governs frontend interaction code and backend tracking contracts and tests.
-[[rules]]
-relation = "governed_by"
-input = { type = "any", items = [
-  { type = "glob", pattern = "@/site/src/**/*.ts" },
-  { type = "glob", pattern = "@/site/src/**/*.vue" },
-  { type = "one_of", artifacts = [
-    "@/ffun/ffun/api/spa/front_events.py",
-    "@/ffun/ffun/api/spa/entities.py",
-    "@/ffun/ffun/api/spa/http_handlers.py",
-  ] },
-  { type = "glob", pattern = "@/ffun/ffun/api/spa/tests/**/*.py" },
-] }
-output = { type = "list", artifacts = ["@/specs/behavior/ui_click_tracking.md"] }
-
-# The UI click tracking spec governs all corresponding frontend and backend artifacts.
-[[rules]]
-relation = "governs"
-input = { type = "one_of", artifacts = ["@/specs/behavior/ui_click_tracking.md"] }
-output = { type = "union", items = [
-  { type = "files", pattern = "@/site/src/**/*.ts" },
-  { type = "files", pattern = "@/site/src/**/*.vue" },
-  { type = "list", artifacts = [
-    "@/ffun/ffun/api/spa/front_events.py",
-    "@/ffun/ffun/api/spa/entities.py",
-    "@/ffun/ffun/api/spa/http_handlers.py",
-  ] },
-  { type = "files", pattern = "@/ffun/ffun/api/spa/tests/**/*.py" },
-] }
-
-# The generated spec index and dependency configuration depend on the backend layout.
-[[rules]]
-relation = "governed_by"
-input = { type = "one_of", artifacts = [
-  "@/AGENTS.md",
-  "@/depmesh.toml",
-  "@/ffun/tach.toml",
-] }
-output = { type = "list", artifacts = ["@/specs/backend/modules_and_roles.md"] }
-
-# The backend layout governs the generated spec index and dependency configuration.
-[[rules]]
-relation = "governs"
-input = { type = "one_of", artifacts = ["@/specs/backend/modules_and_roles.md"] }
-output = { type = "list", artifacts = [
-  "@/AGENTS.md",
-  "@/depmesh.toml",
-  "@/ffun/tach.toml",
-] }
-
-# README.md is governed by its documentation spec.
-[[rules]]
-relation = "governed_by"
-input = { type = "one_of", artifacts = ["@/README.md"] }
-output = { type = "list", artifacts = ["@/specs/documentation/readme.md"] }
-
-# The README documentation spec governs README.md.
-[[rules]]
-relation = "governs"
-input = { type = "one_of", artifacts = ["@/specs/documentation/readme.md"] }
-output = { type = "list", artifacts = ["@/README.md"] }
-
-# Changelog artifacts are governed by the changelog documentation spec.
-[[rules]]
-relation = "governed_by"
-input = { type = "any", items = [
-  { type = "one_of", artifacts = ["@/CHANGELOG.md"] },
-  { type = "glob", pattern = "@/changes/*.md" },
-] }
-output = { type = "list", artifacts = ["@/specs/documentation/changelog.md"] }
-
-# The changelog documentation spec governs changelog artifacts.
-[[rules]]
-relation = "governs"
-input = { type = "one_of", artifacts = ["@/specs/documentation/changelog.md"] }
-output = { type = "union", items = [
-  { type = "list", artifacts = ["@/CHANGELOG.md"] },
-  { type = "files", pattern = "@/changes/*.md" },
-] }
-
+reverse_description = "Specifications that apply to the artifact."
+rules = [
+  # Shared conventions apply to installed and project-owned specifications.
+  "meta_specs => specifications",
+  "spec.programming.content => software_specs",
+  "spec.programming.modules_roles => backend_specs | frontend_specs",
+  "spec.programming.errors => spec.python.exceptions | spec.backend.errors | spec.backend.roles.errors",
+  "spec.python.exceptions => spec.backend.errors | spec.backend.roles.errors",
+  "spec.programming.dto => spec.python.dto_foundation",
+  "spec.python.tests => spec.python.pytest",
+  "spec.typescript.tests => spec.typescript.vitest",
+
+  # Source code, test suites and the specifications that adopt their conventions.
+  "spec.programming.code => project_code | spec.programming.dto",
+  "python_conventions => backend_python | python_utilities | spec.backend.layout",
+  "typescript_specs => project_typescript | spec.frontend.roles.tests",
+  "spec.programming.tests => backend_tests | backend_test_setup | frontend_unit_tests | test_specs",
+
+  # Backend architecture, module ownership and roles.
+  "spec.backend.layout => backend_layout_consumers",
+  "spec.meta.backend_modules | spec.backend.db | spec.programming.postgresql => backend_module_specs",
+  "backend_code_specs => backend_python",
+  "backend_module_specs[module=$M] => backend_module_files[module=$M]",
+  "spec.backend.roles.domain => backend_domains",
+  "spec.backend.roles.entities => backend_entities",
+  "spec.backend.roles.operations => backend_operations",
+  "spec.backend.roles.tests => backend_tests",
+
+  # Match each CLI family to its module specification, command and command tests when present.
+  "spec.behavior.cli => backend_cli | cli_family_specs",
+  "backend_module_specs[module=$M] => cli_family_specs[command=$M]",
+  "cli_family_specs[command=$C] => cli_commands[command=$C] | cli_command_tests[command=$C]",
+
+  # Frontend architecture and the tracking contract shared with the SPA endpoints.
+  "frontend_architecture => frontend_sources",
+  "spec.frontend.logic => frontend_logic",
+  "spec.frontend.roles.tests => frontend_tests",
+  "spec.behavior.ui_click_tracking => frontend_code | backend_tracking",
+
+  "spec.documentation.readme => readme",
+  "spec.documentation.changelog => changelog",
+]

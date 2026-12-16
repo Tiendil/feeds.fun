@@ -1,0 +1,11 @@
+name = "research_document_extractor"
+description = { file = "../descriptions/research_document_extractor.md" }
+fragments = [
+  "../roles/research_document_extractor.md",
+  "../behaviors/communication.md",
+  "../behaviors/consent.md",
+  "../behaviors/write_ownership.md",
+  "../behaviors/writing_tests_prohibited.md",
+  "../behaviors/complex_research.md",
+  "../behaviors/final_review_prohibited.md",
+]

@@ -68,9 +68,20 @@ For example, a type checker can reject a `CustomerId` argument to a function exp
 
 Semantic primitive types SHOULD be owned by the module that owns the corresponding concept.
 
-## Optional values
+## Optional and sentinel values
 
-Optional values in internal Python code MUST be represented with `None` instead of sentinel strings.
+Optional values in internal Python code MUST use `None` when it unambiguously represents absence.
+Code SHOULD use a dedicated sentinel when it needs to distinguish an additional state from ordinary values and `None`.
+Sentinels crossing typed interfaces MUST have distinct types.
+Sentinels MUST NOT use magic strings or numbers.
+
+Projects whose minimum supported Python version is 3.15 or later SHOULD use the standard `sentinel()` mechanism when the required framework contracts support it.
+Projects that cannot use the standard mechanism across their supported Python versions or with a required framework contract SHOULD represent sentinels as zero-field `typing.NamedTuple` value types.
+Projects SHOULD use the same sentinel representation across all supported Python versions.
+
+Standard sentinels MUST be compared by identity.
+Named tuple sentinels MUST be compared by value.
+Sentinels MUST preserve their semantics through copying, validation, and serialization when those operations form part of their interface contract.
 
 ## Class instance layout
 

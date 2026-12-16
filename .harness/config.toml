@@ -1,4 +1,6 @@
-skills = ["session"]
+[skills]
+root = ".agents/skills"
+shared = ["session"]
 
 [specifications]
 root = "specs"
@@ -44,6 +46,37 @@ ref = "main"
 enabled_mcp_servers = ["playwright"]
 
 [agents_md]
+root = ".harness/agents.md.d"
+shared = [
+  "intro.md",
+  "primary.md",
+  "subagents.md",
+  "principles/intro.md",
+  "principles/fundamentals.md",
+  "principles/design.md",
+  "principles/implementation.md",
+  "behavior/intro.md",
+  "behavior/reaction_on_developer_commands.md",
+  "behavior/communication.md",
+  "behavior/ask_developer_when.md",
+  "behavior/working_with_text_artifacts.md",
+  "behavior/editing_specifications.md",
+  "behavior/introducing_changes.md",
+  "behavior/restrictions/intro.md",
+  "behavior/restrictions/project.md",
+  "behavior/restrictions/dependencies.md",
+  "behavior/restrictions/docker.md",
+  "behavior/restrictions/git.md",
+  "specifications.md",
+  "cli_tools/intro.md",
+  "cli_tools/mise.md",
+  "cli_tools/donna.md",
+  "cli_tools/depmesh.md",
+  "cli_tools/ast-grep.md",
+  "cli_tools/rg.md",
+  "cli_tools/difftastic.md",
+]
+
 embedded_specs = [
   "specs/dictionary.md",
   "specs/meta/project_areas.md",
@@ -58,71 +91,106 @@ index_goal_prefixes_to_remove = [
 ]
 
 fragments = [
-  ".vendor/shared-harness/catalog/agents.md.d/intro.md",
-  ".vendor/shared-harness/catalog/agents.md.d/primary.md",
-  ".vendor/shared-harness/catalog/agents.md.d/subagents.md",
+  ".harness/agents.md.d/intro.md",
+  ".harness/agents.md.d/primary.md",
+  ".harness/agents.md.d/subagents.md",
   ".harness/agents.md.d/environment.md",
-  ".vendor/shared-harness/catalog/agents.md.d/principles/intro.md",
-  ".vendor/shared-harness/catalog/agents.md.d/principles/fundamentals.md",
-  ".vendor/shared-harness/catalog/agents.md.d/principles/design.md",
-  ".vendor/shared-harness/catalog/agents.md.d/principles/implementation.md",
-  ".vendor/shared-harness/catalog/agents.md.d/behavior/intro.md",
-  ".vendor/shared-harness/catalog/agents.md.d/behavior/reaction_on_developer_commands.md",
-  ".vendor/shared-harness/catalog/agents.md.d/behavior/communication.md",
-  ".vendor/shared-harness/catalog/agents.md.d/behavior/ask_developer_when.md",
-  ".vendor/shared-harness/catalog/agents.md.d/behavior/working_with_text_artifacts.md",
-  ".vendor/shared-harness/catalog/agents.md.d/behavior/introducing_changes.md",
+  ".harness/agents.md.d/principles/intro.md",
+  ".harness/agents.md.d/principles/fundamentals.md",
+  ".harness/agents.md.d/principles/design.md",
+  ".harness/agents.md.d/principles/implementation.md",
+  ".harness/agents.md.d/behavior/intro.md",
+  ".harness/agents.md.d/behavior/reaction_on_developer_commands.md",
+  ".harness/agents.md.d/behavior/communication.md",
+  ".harness/agents.md.d/behavior/ask_developer_when.md",
+  ".harness/agents.md.d/behavior/working_with_text_artifacts.md",
+  ".harness/agents.md.d/behavior/editing_specifications.md",
   ".harness/agents.md.d/behavior/introducing_changes.md",
-  ".vendor/shared-harness/catalog/agents.md.d/behavior/restrictions/intro.md",
-  ".vendor/shared-harness/catalog/agents.md.d/behavior/restrictions/project.md",
-  ".vendor/shared-harness/catalog/agents.md.d/behavior/restrictions/dependencies.md",
-  ".vendor/shared-harness/catalog/agents.md.d/behavior/restrictions/docker.md",
-  ".vendor/shared-harness/catalog/agents.md.d/behavior/restrictions/git.md",
-  ".vendor/shared-harness/catalog/agents.md.d/specifications.md",
-  ".vendor/shared-harness/catalog/agents.md.d/cli_tools/intro.md",
-  ".vendor/shared-harness/catalog/agents.md.d/cli_tools/mise.md",
-  ".vendor/shared-harness/catalog/agents.md.d/cli_tools/donna.md",
-  ".vendor/shared-harness/catalog/agents.md.d/cli_tools/depmesh.md",
-  ".vendor/shared-harness/catalog/agents.md.d/cli_tools/ast-grep.md",
-  ".vendor/shared-harness/catalog/agents.md.d/cli_tools/rg.md",
-  ".vendor/shared-harness/catalog/agents.md.d/cli_tools/difftastic.md",
+  ".harness/agents.md.d/behavior/feeds_fun_validation.md",
+  ".harness/agents.md.d/behavior/restrictions/intro.md",
+  ".harness/agents.md.d/behavior/restrictions/project.md",
+  ".harness/agents.md.d/behavior/restrictions/dependencies.md",
+  ".harness/agents.md.d/behavior/restrictions/docker.md",
+  ".harness/agents.md.d/behavior/restrictions/git.md",
+  ".harness/agents.md.d/specifications.md",
+  ".harness/agents.md.d/cli_tools/intro.md",
+  ".harness/agents.md.d/cli_tools/mise.md",
+  ".harness/agents.md.d/cli_tools/donna.md",
+  ".harness/agents.md.d/cli_tools/depmesh.md",
+  ".harness/agents.md.d/cli_tools/ast-grep.md",
+  ".harness/agents.md.d/cli_tools/rg.md",
+  ".harness/agents.md.d/cli_tools/difftastic.md",
   ".harness/agents.md.d/cli_tools/taskwarrior.md",
   ".harness/agents.md.d/cli_tools/inconsistency-check.md",
 ]
 
-skipped_fragments = []
+[workers]
+root = ".harness/workers"
+shared = [
+  "roles/default.md",
+  "roles/qa_automation.md",
+  "roles/research_analysis.md",
+  "roles/research_document_extractor.md",
+  "roles/reviewer_business.md",
+  "roles/reviewer_technical.md",
+  "roles/reviewer_user_experience.md",
+  "behaviors/communication.md",
+  "behaviors/complex_research.md",
+  "behaviors/complex_research_prohibited.md",
+  "behaviors/consent.md",
+  "behaviors/final_review.md",
+  "behaviors/final_review_prohibited.md",
+  "behaviors/write_ownership.md",
+  "behaviors/writing_tests.md",
+  "behaviors/writing_tests_prohibited.md",
+  "descriptions/default.md",
+  "descriptions/disabled.md",
+  "descriptions/qa_automation.md",
+  "descriptions/research_analysis.md",
+  "descriptions/research_document_extractor.md",
+  "descriptions/reviewer_business.md",
+  "descriptions/reviewer_technical.md",
+  "descriptions/reviewer_user_experience.md",
+  "presets/default.toml",
+  "presets/qa_automation.toml",
+  "presets/research_analysis.toml",
+  "presets/research_document_extractor.toml",
+  "presets/reviewer_business.toml",
+  "presets/reviewer_technical.toml",
+  "presets/reviewer_user_experience.toml",
+]
 
 # Codex worker roles. Import paths and inline file references are relative to the repository root.
 # An entry can override whole preset fields. File references in a preset are relative to its directory.
 # Generate .codex/agents/ with mise run harness:generate.
 [[workers.role]]
-import = ".vendor/shared-harness/catalog/workers/presets/default.toml"
+import = ".harness/workers/presets/default.toml"
 
 [[workers.role]]
-import = ".vendor/shared-harness/catalog/workers/presets/qa_automation.toml"
+import = ".harness/workers/presets/qa_automation.toml"
 
 [[workers.role]]
-import = ".vendor/shared-harness/catalog/workers/presets/research_document_extractor.toml"
+import = ".harness/workers/presets/research_document_extractor.toml"
 
 [[workers.role]]
-import = ".vendor/shared-harness/catalog/workers/presets/research_analysis.toml"
+import = ".harness/workers/presets/research_analysis.toml"
 
 [[workers.role]]
-import = ".vendor/shared-harness/catalog/workers/presets/reviewer_business.toml"
+import = ".harness/workers/presets/reviewer_business.toml"
 
 [[workers.role]]
-import = ".vendor/shared-harness/catalog/workers/presets/reviewer_technical.toml"
+import = ".harness/workers/presets/reviewer_technical.toml"
 
 [[workers.role]]
-import = ".vendor/shared-harness/catalog/workers/presets/reviewer_user_experience.toml"
+import = ".harness/workers/presets/reviewer_user_experience.toml"
 
 # Disabled built-in roles.
 [[workers.role]]
 name = "worker"
-description = { file = ".vendor/shared-harness/catalog/workers/descriptions/disabled.md" }
-fragments = [".vendor/shared-harness/catalog/workers/descriptions/disabled.md"]
+description = { file = ".harness/workers/descriptions/disabled.md" }
+fragments = [".harness/workers/descriptions/disabled.md"]
 
 [[workers.role]]
 name = "explorer"
-description = { file = ".vendor/shared-harness/catalog/workers/descriptions/disabled.md" }
-fragments = [".vendor/shared-harness/catalog/workers/descriptions/disabled.md"]
+description = { file = ".harness/workers/descriptions/disabled.md" }
+fragments = [".harness/workers/descriptions/disabled.md"]

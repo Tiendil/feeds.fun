@@ -64,6 +64,9 @@ When an entry references a pull request or another task tracker, the reference S
 
 Each bullet entry SHOULD include a short description of the change, deprecation, migration instruction, or other notable item.
 
+Instructions in the `Migration` section MUST use the imperative mood.
+Entries in the `Changes` and `Deprecations` sections MUST use the past tense.
+
 Additional details MAY be added as nested bullet points under the main entry when the detail helps users understand the impact or required action.
 
 ## Example
@@ -73,7 +76,7 @@ Additional details MAY be added as nested bullet points under the main entry whe
 
 ### Migration
 
-- <prefix>-aaa (gh-xxx) - <short migration instruction>
+- <prefix>-aaa (gh-xxx) - Rename `config.ini` to `app.ini`.
 - <prefix>-bbb (gh-yyy) - <short migration instruction>
   - <additional details if needed>
   - <additional details if needed>
@@ -82,9 +85,9 @@ Additional details MAY be added as nested bullet points under the main entry whe
 
 ### Changes
 
-- <prefix>-ddd (gh-zzz) - <short description of the change>
+- <prefix>-ddd (gh-zzz) - Added JSON output.
 
 ### Deprecations
 
-- <prefix>-eee (gh-www) - <short description of the deprecation>
+- <prefix>-eee (gh-www) - Deprecated the `--verbose` flag.
 ```
