@@ -2,19 +2,29 @@
 
 ```toml donna
 kind = "donna.lib.workflow"
-start_operation_id = "run_frontend_format"
+start_operation_id = "intro"
 ```
 
 Format frontend code, run type and spelling checks, and run frontend tests.
-The workflow covers frontend application code and tests, along with the dependencies, configuration, environments, tasks, scripts, and workflow logic that affect these checks.
-Successful completion means these checks pass against the final repository state.
+
+## Introduction
+
+```toml donna
+id = "intro"
+kind = "donna.lib.output"
+fsm_mode = "start"
+next_operation_id = "run_frontend_format"
+```
+
+{{ donna.lib.include("@/.harness/workflows/polish/conventions.md") }}
+
+If a reported failure cannot be repaired within the authorized scope, ask the developer and wait for resolution before completing the action request.
 
 ## Run frontend formatting
 
 ```toml donna
 id = "run_frontend_format"
 kind = "donna.lib.run_script"
-fsm_mode = "start"
 save_stdout_to = "frontend_format_output"
 goto_on_success = "run_frontend_semantics"
 goto_on_failure = "fix_frontend_format"
@@ -25,7 +35,7 @@ goto_on_failure = "fix_frontend_format"
 
 set -e
 
-mise run format:frontend:prettier
+mise run format:frontend:prettier 2>&1
 ```
 
 ## Fix frontend formatting
@@ -57,7 +67,7 @@ goto_on_failure = "fix_frontend_semantics"
 
 set -e
 
-mise run check:frontend:vue-tsc
+mise run check:frontend:vue-tsc 2>&1
 ```
 
 ## Fix frontend semantic checks
@@ -89,7 +99,7 @@ goto_on_failure = "fix_frontend_spellcheck"
 
 set -e
 
-mise run check:frontend:spelling
+mise run check:frontend:spelling 2>&1
 ```
 
 ## Fix frontend spellcheck
@@ -121,7 +131,7 @@ goto_on_failure = "fix_frontend_tests"
 
 set -e
 
-mise run frontend:test -- --bail=1
+mise run frontend:test -- --bail=1 2>&1
 ```
 
 ## Fix frontend tests

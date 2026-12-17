@@ -240,22 +240,22 @@ Component tests SHOULD NOT assert private component internals, exact child imple
 
 ### CLI tests
 
-Automated CLI tests SHOULD cover only helpers that own non-trivial behavior and can be tested without invoking the command runner.
+Automated tests MUST cover application-owned CLI behavior.
+Tests of application-owned behavior that depends on CLI invocation MUST exercise the command interface.
+Applicable contracts include:
 
-Command helper tests SHOULD cover:
+- command selection and wiring of arguments and options.
+- parsing and validation at the CLI boundary.
+- stable output and protocol shapes.
+- mapping and delivery of warnings and errors.
+- exit-status mapping.
+- invocation lifecycle.
 
-- parsing or validation helpers extracted from commands.
-- output-shaping helpers when they return structured data.
-- command-adjacent workflows that are callable without invoking the CLI runner.
-- warnings or errors produced by those narrow helpers.
+Domain logic and non-trivial command helpers MUST have direct automated tests at their owning boundaries.
+CLI integration tests SHOULD use representative domain cases when verifying CLI-specific contracts.
+CLI tests SHOULD NOT repeat domain or shared-library test cases unless the repetition verifies a CLI-specific contract.
 
-Full CLI execution is assumed to be covered by manual testing, including the following.
-
-- argument parsing.
-- option validation.
-- command wiring.
-- exit behavior.
-- error output.
+Manual smoke tests MAY supplement automated CLI tests.
 
 ### Background processing
 

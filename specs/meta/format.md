@@ -156,12 +156,13 @@ A bold inline label MUST use exactly one of these forms:
 - `**Terminology:**` — an explanation of a term already established by the specification's contract.
 - `**Compatibility:**` — an explanation of the implications of an independently stated compatibility requirement.
 - `**Warning:**` — an explanation of a risk or consequence associated with violating or misapplying an independently stated requirement.
+- `**Exception**` — an explanation of the scope or effect of an approved departure from a governing requirement.
 
 `**Note:**` and `**Context:**` SHOULD NOT be used when a narrower label applies.
 `**Terminology:**` MUST NOT define or alter a term.
 `**Compatibility:**` and `**Warning:**` MUST NOT establish the requirements whose implications or consequences they explain.
 
-The label MUST begin the callout's first sentence, MUST include its colon inside the bold markup, and MUST be followed by one space and the callout text on the same source line.
+The label MUST begin the callout's first sentence and MUST be followed by one space and the callout text on the same source line.
 The label MUST NOT appear by itself, inside a heading, or in the middle of a sentence.
 
 A labeled callout MUST be one prose paragraph.
@@ -173,12 +174,18 @@ Bold inline labels MUST NOT identify:
 - normative requirements.
 - defaults.
 - invariants.
-- exceptions.
 - section structure.
 - general emphasis.
 
 The presence or absence of a label MUST NOT change whether any text is normative.
 Specifications MUST NOT introduce additional bold inline labels without first extending this convention.
+
+### Exceptions
+
+Each exception to a governing requirement MUST receive explicit developer approval.
+A specification MUST state the approved departure as a normative rule.
+That rule MUST identify the governing requirement and define where the exception applies.
+The exception takes precedence over the governing requirement only within the approved scope.
 
 ## Terminology stability
 
