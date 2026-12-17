@@ -76,8 +76,8 @@ def extract_feeds_records(body: ET.Element) -> Generator[FeedInfo, None, None]: 
 
         outline_type = outline.attrib.get("type")
 
-        # small hack to fix OPML files without type attribute
-        if outline_type is None and "xmlUrl" in outline.attrib:
+        # An untyped outline with a blank xmlUrl may contain nested feeds.
+        if outline_type is None and outline.attrib.get("xmlUrl", "").strip():
             outline_type = "rss"
 
         if outline_type is not None:
