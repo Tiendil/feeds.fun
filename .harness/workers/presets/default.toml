@@ -1,0 +1,11 @@
+name = "default"
+description = { file = "../descriptions/default.md" }
+fragments = [
+  "../roles/default.md",
+  "../behaviors/communication.md",
+  "../behaviors/consent.md",
+  "../behaviors/write_ownership.md",
+  "../behaviors/writing_tests_prohibited.md",
+  "../behaviors/complex_research_prohibited.md",
+  "../behaviors/final_review_prohibited.md",
+]
