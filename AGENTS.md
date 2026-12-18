@@ -176,6 +176,10 @@ Special exceptions to the above rules are:
 
 You MUST limit specification edits to the project repository unless the developer explicitly authorizes edits elsewhere.
 
+### Backward compatibility
+
+When planning, implementing or reviewing any change to Feeds Fun, agents MUST ignore backward compatibility unless the developer explicitly requests it.
+
 ### Introducing changes
 
 You MUST distinguish implementation from final validation.
@@ -211,10 +215,10 @@ When a Polish workflow applies, you MUST use its Donna command for final validat
 
 Perform these additional validations for the affected artifacts:
 
-- Agent instructions or their generation: run `mise run harness:agents.md:generate` and inspect the generated `AGENTS.md`.
+- After changing harness inputs, run `mise run harness:generate` and inspect `AGENTS.md` and the generated Codex files.
+  Then run `mise run harness:lock:check` to verify the installed copies and the authorized source lock.
 - Donna workflow definitions: run `donna -p llm validate @/path/to/workflow.donna.md` for each changed workflow and inspect its rendered instructions.
 - Prose-only documentation or specifications: review the changed content, examples, references, and consistency with affected artifacts.
-- Harness inputs: verify installed copies and generated artifacts, then run `mise run harness:lock:check` against the authorized source lock.
 
 ### Working on the harness
 
@@ -392,10 +396,13 @@ Both lists include tasks defined in this repository and its vendored files.
 
 Use Donna to run project-local deterministic workflows.
 
-Run Donna workflows only when explicitly instructed to do so by the developer or by the project instructions.
+Run Donna workflows only when explicitly instructed by the developer, project instructions, or an active Donna workflow.
+If a parent action request asks you to run a child workflow, complete the child workflow before completing the parent action request.
 Do not run workflows on your own initiative.
 
 When you run Donna workflows: Donna controls workflow state and execution flow, you follow the instructions provided by Donna.
+In a `complete-action-request` command, replace `<action-request-id>` with the `action_request_id` from the same action request cell.
+Keep the other arguments unchanged.
 
 Run `donna -p llm skill usage` when:
 
@@ -404,6 +411,8 @@ Run `donna -p llm skill usage` when:
 - You need to perform an operation that is not covered by instructions.
 
 Run `donna -p llm new-session` when the developer explicitly instructs you to start a new **Donna** session.
+
+After adding, editing, moving, or deleting a Donna workflow, run `mise run harness:generate` and review the regenerated `AGENTS.md`.
 
 Here is a list of available workflows.
 

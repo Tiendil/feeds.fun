@@ -29,14 +29,18 @@ Warning data SHOULD include enough context to diagnose the problem.
 ## Error ownership and diagnostic data
 
 Error definitions MUST belong to the code responsible for explaining the failure and providing its context.
+An error type that describes a failure specific to one component MAY be defined in that component’s implementation file.
 Shared error foundations MUST remain independent of individual capabilities and external reporting.
 Production errors MUST be defined in production code.
 Tests MAY define test-only errors to verify failure handling.
 
+Error definitions SHOULD own message templates and corrective guidance that apply to every occurrence of the error.
+Code that creates an error SHOULD supply the context specific to that occurrence and SHOULD NOT repeat wording already provided by the error definition.
+
 Project-controlled interfaces MUST NOT require callers to parse a human-readable message to identify a failure category.
 Expected failures exposed as distinct categories at external interfaces SHOULD have stable machine-readable codes and relevant structured context.
 Where an external contract defines codes and diagnostic field meanings, changes MUST follow that contract's compatibility rules.
-Project-owned textual error codes MUST use only lowercase ASCII letters, ASCII digits, and `_`, unless an existing external contract prescribes another representation.
+Project-owned textual error codes MUST use only lowercase ASCII letters, ASCII digits, `_`, and `.`, unless an existing external contract prescribes another representation.
 Propagated dependency codes MUST retain their native representation.
 
 User-facing error messages SHOULD explain the problem without implementation stack details.

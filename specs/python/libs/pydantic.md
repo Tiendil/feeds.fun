@@ -14,6 +14,8 @@ Pydantic validators MUST NOT themselves read the filesystem.
 
 Fields SHOULD use their model's validation settings, including inherited defaults, unless the field contract requires an override.
 
+Models that permit mutation SHOULD validate field assignments.
+
 ## Validation errors
 
 When code constructs a Pydantic model from values it owns, it SHOULD assume those values are valid for the model.

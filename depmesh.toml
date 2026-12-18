@@ -65,6 +65,9 @@ test_specs = '''
   | spec.python.tests | spec.python.pytest | spec.typescript.tests | spec.typescript.vitest
 '''
 
+agent_instructions = "@/AGENTS.md"
+donna_workflows = "@/workflows/**/*.donna.md | @/.session/donna/**/*.donna.md"
+
 backend_python = "@/ffun/ffun/**/*.py"
 backend_tests = "@/ffun/ffun/**/tests/**/*.py"
 backend_test_setup = "@/ffun/ffun/conftest.py | @/ffun/ffun/pytest_plugin.py"
@@ -74,7 +77,7 @@ backend_domains = '@/ffun/ffun/*/domain.py | glob("@/ffun/ffun/api/spa/domain.py
 backend_entities = "@/ffun/ffun/**/entities.py"
 backend_operations = "@/ffun/ffun/**/operations.py"
 backend_cli = "@/ffun/ffun/cli/**/*.py"
-backend_layout_consumers = "@/AGENTS.md | @/depmesh.toml | @/ffun/tach.toml"
+backend_layout_consumers = "agent_instructions | @/depmesh.toml | @/ffun/tach.toml | @/.harness/workflows/polish/python/tach.md"
 backend_tracking = '''
   @/ffun/ffun/api/spa/front_events.py
   | @/ffun/ffun/api/spa/entities.py
@@ -187,4 +190,12 @@ rules = [
 
   "spec.documentation.readme => readme",
   "spec.documentation.changelog => changelog",
+]
+
+[relations.generates]
+reverse_id = "generated_from"
+description = "Files generated from this artifact. Regenerate them after changing it."
+reverse_description = "Source files used to generate this artifact. Regenerate it after changing any of them."
+rules = [
+  "donna_workflows => agent_instructions",
 ]

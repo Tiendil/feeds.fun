@@ -18,8 +18,6 @@ next_operation_id = "run_frontend_format"
 
 {{ donna.lib.include("@/.harness/workflows/polish/conventions.md") }}
 
-If a reported failure cannot be repaired within the authorized scope, ask the developer and wait for resolution before completing the action request.
-
 ## Run frontend formatting
 
 ```toml donna
@@ -49,8 +47,7 @@ kind = "donna.lib.request_action"
 {{ donna.lib.task_variable("frontend_format_output") }}
 ```
 
-1. Fix frontend formatting issues reported above.
-2. `{{ donna.lib.goto("run_frontend_format") }}`
+{{ donna.lib.goto("run_frontend_format") }}
 
 ## Run frontend semantic checks
 
@@ -81,8 +78,7 @@ kind = "donna.lib.request_action"
 {{ donna.lib.task_variable("frontend_semantics_output") }}
 ```
 
-1. Fix frontend semantic issues reported above.
-2. `{{ donna.lib.goto("run_frontend_format") }}`
+{{ donna.lib.goto("run_frontend_format") }}
 
 ## Run frontend spellcheck
 
@@ -113,8 +109,9 @@ kind = "donna.lib.request_action"
 {{ donna.lib.task_variable("frontend_spellcheck_output") }}
 ```
 
-1. Fix frontend spellcheck issues reported above.
-2. `{{ donna.lib.goto("run_frontend_format") }}`
+{{ donna.lib.include("@/.harness/workflows/polish/codespell.md") }}
+
+{{ donna.lib.goto("run_frontend_format") }}
 
 ## Run frontend tests
 
@@ -145,8 +142,7 @@ kind = "donna.lib.request_action"
 {{ donna.lib.task_variable("frontend_tests_output") }}
 ```
 
-1. Fix frontend test issues reported above.
-2. `{{ donna.lib.goto("run_frontend_format") }}`
+{{ donna.lib.goto("run_frontend_format") }}
 
 ## Finish
 

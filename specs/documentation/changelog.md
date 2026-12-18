@@ -46,7 +46,14 @@ The `Changes` section SHOULD be present when the version contains notable user-v
 
 The `Migration` section MUST be present when users need to perform manual steps before, during, or after upgrading.
 
-The `Deprecations` section MUST be present when the version deprecates features, behaviors, APIs, commands, configuration fields, or documented workflows.
+The `Deprecations` section MUST be present when the version deprecates any of the following.
+
+- Features.
+- Behaviors.
+- APIs.
+- Commands.
+- Configuration fields.
+- Documented workflows.
 
 Additional `h3` sections MAY be used when a version needs a distinct category that is not covered by `Migration`, `Changes`, or `Deprecations`.
 

@@ -4,7 +4,7 @@ shared = ["session", "harness-maintenance"]
 
 [specifications]
 root = "specs"
-specs = [
+shared = [
   "meta/format.md",
   "meta/content.md",
   "meta/directories.md",
@@ -30,10 +30,12 @@ specs = [
 
 [workflows]
 root = ".harness/workflows"
-fragments = [
+shared = [
   "polish/conventions.md",
+  "polish/codespell.md",
   "polish/python/flake8.md",
   "polish/python/mypy.md",
+  "polish/python/tach.md",
 ]
 
 [repository]
@@ -106,6 +108,7 @@ fragments = [
   ".harness/agents.md.d/behavior/ask_developer_when.md",
   ".harness/agents.md.d/behavior/working_with_text_artifacts.md",
   ".harness/agents.md.d/behavior/editing_specifications.md",
+  ".harness/agents.md.d/behavior/backward_compatibility.md",
   ".harness/agents.md.d/behavior/introducing_changes.md",
   ".harness/agents.md.d/behavior/feeds_fun_validation.md",
   ".harness/agents.md.d/behavior/introducing_harness_changes.md",

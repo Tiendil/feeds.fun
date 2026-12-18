@@ -196,6 +196,13 @@ Error tests SHOULD cover:
 - custom message formatting.
 - custom structured details.
 
+When testing that an operation reports the expected error, tests SHOULD compare the reported code with the code declared by the expected error.
+
+When testing that an error code remains compatible with an external contract, tests SHOULD compare the reported code with the exact value specified by that contract, independently of the production declaration.
+
+**Example:** A CLI test can verify that a missing configuration file produces the code declared by `ConfigNotFound`.
+A compatibility test can independently verify that the CLI reports `config_not_found` because external tools rely on that exact value.
+
 Tests for exception boundaries SHOULD verify that expected low-level failures, including failures when validating external input, are converted into the errors, warnings, or persisted error states defined by the boundary’s contract.
 
 ### HTTP API implementations
@@ -332,6 +339,9 @@ Rendered output tests MAY assert selected lines, fields, or records when exact t
 Exact comparisons are useful when callers depend on the rendering itself.
 
 Security-sensitive sanitization tests SHOULD assert both allowed output and removed unsafe input.
+
+When an operation’s contract defines mutually exclusive outcomes, tests SHOULD verify the expected outcome and exclude the others.
+A single assertion MAY establish both conditions.
 
 When a test uses logs to verify branch-specific behavior, it MUST assert both expected log counts and zero counts for mutually exclusive branch log events.
 

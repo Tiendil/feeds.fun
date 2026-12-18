@@ -211,4 +211,3 @@ An exhaustive enumeration MAY define such a set.
 Examples of members in an extensible set MUST be identified as non-exhaustive.
 
 Adding, changing, or removing an instance of an extensible concept SHOULD NOT require changing the concept's definition unless its invariants or membership criteria change.
-
