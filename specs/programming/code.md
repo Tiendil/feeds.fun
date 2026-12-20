@@ -16,6 +16,25 @@ Programming specifications MUST be applied to newly written code.
 Existing implementations and artifacts MUST NOT be changed retroactively to conform to a programming specification unless the developer explicitly requests the change.
 This restriction applies regardless of how the change is made, including when it is carried out by newly written code.
 
+## Naming
+
+These conventions apply to names chosen by the project.
+
+Names of code elements SHOULD identify the concepts they represent or the responsibilities they own.
+Names SHOULD use established project terms.
+Names SHOULD be unambiguous in the context where they are used, including in relation to language and framework concepts.
+Module and source-file names SHOULD identify durable responsibilities rather than incidental implementation techniques.
+
+Type names SHOULD be singular when each instance or enum member represents one concept.
+Plural type names SHOULD identify collections or groups of related values.
+Enum member names SHOULD describe the meaning of the values they represent.
+
+Names that form part of a public interface or a persisted or externally exchanged representation SHOULD remain stable while the concepts they identify remain unchanged.
+Changes to those names MUST follow the applicable compatibility contract.
+
+**Example:** A type named `Shipment` represents one shipment, while `Shipments` can represent a collection of shipments.
+Both can belong to a module named `shipments`.
+
 ## Enums for closed sets
 
 Project-owned closed sets of named values MUST use enums instead of primitive values or constants.
@@ -64,6 +83,12 @@ Code SHOULD use static exhaustiveness checking to verify that coverage when supp
 Callers MUST NOT rely on behavior outside the interface’s contract, including implementation details they can see in the source code or observe at runtime.
 
 A module MAY expose a public interface before it has production callers if a current requirement calls for the capability and direct tests verify the interface’s documented contract.
+
+### Visibility
+
+A code element's visibility MUST follow its intended interface contract.
+Private visibility MUST express an intentional restriction on use outside the element's owning scope.
+The absence of current external callers MUST NOT by itself justify private visibility.
 
 ## Types at module boundaries
 

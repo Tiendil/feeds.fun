@@ -21,6 +21,9 @@ Specifications SHOULD define:
 These concerns provide the basis for assessing whether an implementation conforms to the intended behavior and architecture.
 A specification MAY omit a concern that does not apply to its subject matter.
 
+A specification MAY describe both behavior and architecture when both fall within its scope.
+It MUST state observable guarantees separately from required internal architectural or implementation constraints without duplicating requirements.
+
 ## Implementation details
 
 Specifications SHOULD NOT require specific names or locations for implementation elements unless those names or locations are themselves part of a stable contract.

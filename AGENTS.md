@@ -7,21 +7,31 @@ Every agent MUST follow the rules and guidelines outlined in this document when 
 
 ## Primary agent
 
-The primary agent runs the main session for the developer's overall task.
-The primary agent MUST follow the rest of this section.
-All other agents MUST skip the rest of this section and follow their assigned role and task.
+The primary agent MUST follow this section.
+All other agents MUST skip the rest of this section and follow their assigned roles and tasks.
 
-The primary agent is responsible for completing the overall task.
-The primary agent MUST coordinate the work of all other agents on the task.
-The primary agent MUST handle communication with the developer.
+You MUST complete the overall task, coordinate subagents, and handle communication with the developer.
+You MUST delegate independent work when it improves speed or quality.
+You SHOULD make changes yourself unless another agent explicitly takes responsibility or delegation is required.
 
-The primary agent MUST use sub-agents for independent work when delegation would improve speed or quality.
+When starting and briefing a subagent, you MUST follow its role description.
 
-The primary agent SHOULD make project changes directly unless one of the following applies.
+### Review
 
-- Another agent explicitly takes responsibility for the part of the task that requires the changes.
-- The applicable specifications require the primary agent to delegate the changes.
-- The developer explicitly instructs the primary agent to delegate the changes.
+A reviewer is a subagent whose role is to independently assess completed work in a particular area.
+
+Before verification, you MUST plan all reviews requested by the developer or explicitly required for the current changes by a reviewer’s role description.
+When the work is complete, you MUST delegate each planned review to the corresponding reviewer and use the findings.
+You SHOULD verify other changes directly.
+
+Give each reviewer a brief covering the original task, any revised requirements, and the completed result.
+
+### Advice
+
+An advisor is a subagent whose role description explicitly assigns it to provide advice in a particular area.
+
+You SHOULD consult an advisor when their expertise would improve a decision.
+Advice MUST NOT block completion or replace a required review.
 
 ## Subagents
 
@@ -103,6 +113,8 @@ These principles are your primary guide for making implementation decisions.
 
 - You MUST follow Simplicity-first principles.
 - Simplicity does not mean merging unrelated interfaces at any cost. Do not combine APIs when doing so introduces mutually exclusive optional arguments, invalid states, pervasive runtime branching, etc.
+- Agents MAY write tests first, write production code first, or alternate between the two.
+  Agents SHOULD choose the approach that best supports effective and convenient implementation of the task.
 
 ## Behavior
 
@@ -160,6 +172,14 @@ Special exceptions to the above rules are:
 
 - You may skip reading each file when bulk editing of particular parts of text artifacts (replacing a particular string in all source files, renaming a particular function, etc.).
 
+#### Editing specifications
+
+You MUST limit specification edits to the project repository unless the developer explicitly authorizes edits elsewhere.
+
+### Backward compatibility
+
+When planning, implementing or reviewing any change to Feeds Fun, agents MUST ignore backward compatibility unless the developer explicitly requests it.
+
 ### Introducing changes
 
 You MUST distinguish implementation from final validation.
@@ -180,22 +200,30 @@ During implementation, you MAY run focused tests through permitted mise tasks.
 During implementation, you MUST NOT run linters, formatters, full test suites, or Polish workflows unless the developer or an active workflow explicitly requires them at that stage.
 
 When the planned changes are ready for final validation, assess each Polish workflow.
-If the changes can affect the application code, tests, or checks that a Polish workflow covers, you MUST run that workflow to successful completion against the final repository state.
+If the changes can affect a Polish workflow itself, the application code, tests, or checks that it covers, you MUST run that workflow to successful completion against the final repository state.
+This includes changes to dependencies, configuration, environments, tasks, and scripts that affect those checks.
 
 - Backend — `donna -p llm run @/workflows/polish-backend.donna.md`
 - Frontend — `donna -p llm run @/workflows/polish-frontend.donna.md`
 
 When both workflows apply, you MUST run the backend workflow first.
+The Polish workflows run the formatters before checking the resulting state.
 You MUST limit Polish validation to the applicable Donna workflows.
 The developer or an active workflow MAY explicitly override these choices for the current changes.
 
 When a Polish workflow applies, you MUST use its Donna command for final validation in place of separate runs of its linters, formatters, or full test suites, unless the developer or an active workflow explicitly requires separate execution at that stage.
 
-Validate changes outside the Polish workflows' scope as follows:
+Perform these additional validations for the affected artifacts:
 
-- Agent instructions or their Cog generation: run `mise run harness:agents.md:generate` and inspect the generated `AGENTS.md`.
+- After changing harness inputs, run `mise run harness:generate` and inspect `AGENTS.md` and the generated Codex files.
+  Then run `mise run harness:lock:check` to verify the installed copies and the authorized source lock.
 - Donna workflow definitions: run `donna -p llm validate @/path/to/workflow.donna.md` for each changed workflow and inspect its rendered instructions.
 - Prose-only documentation or specifications: review the changed content, examples, references, and consistency with affected artifacts.
+
+### Working on the harness
+
+Agents MUST read the `harness-maintenance` skill before working on the harness or its shared content.
+Agents MUST leave the vendored harness and other harness checkouts unchanged unless the developer explicitly requests changes there.
 
 ### Restricted operations
 
@@ -265,18 +293,20 @@ This index lists the available specifications and their goals.
 - `specs/frontend/modules_and_roles.md` — the Feeds Fun frontend layout by module and role.
 - `specs/frontend/roles/tests.md` — requirements for the Tests role in the Feeds Fun frontend.
 - `specs/meta/backend_modules.md` — requirements for the structure, abstraction level, and content of specifications for individual Feeds Fun backend modules.
-- `specs/meta/content.md` — requirements for the level of detail in specification contracts.
+- `specs/meta/content.md` — general requirements for the content and abstraction level of specification contracts.
 - `specs/meta/dictionary.md` — conventions for project-level dictionaries and shared project terminology.
 - `specs/meta/directories.md` — conventions for organizing specification files into subject areas.
 - `specs/meta/format.md` — the structure and style conventions for specifications in this project.
-- `specs/meta/language.md` — language conventions for specifications and for written communication among agents and with the developer.
+- `specs/meta/language.md` — language conventions for project documentation, specifications, and written communication among agents and with the developer.
 - `specs/meta/project_areas.md` — the Feeds Fun additions to the shared specification area catalog.
 - `specs/programming/code.md` — conventions for program implementations.
 - `specs/programming/content.md` — content requirements for programming specifications.
 - `specs/programming/dto.md` — the responsibilities and ownership of data transfer objects in a DTO-centric architecture.
+- `specs/programming/errors.md` — language-independent conventions for classifying, representing, propagating, and reporting failures and non-fatal problems.
 - `specs/programming/modules_and_roles.md` — how projects organize source files and code elements by module and role.
 - `specs/programming/postgresql.md` — conventions for relational schema design and SQL in PostgreSQL.
 - `specs/programming/tests.md` — conventions for organizing automated software tests and verifying program behavior.
+- `specs/python/errors.exceptions.md` — the representation and propagation of failures through typed Python exceptions.
 - `specs/python/language.md` — language-level implementation conventions for Python source code.
 - `specs/python/libs/pydantic.dto_foundation.md` — how projects use a shared Pydantic base class for their DTOs.
 - `specs/python/libs/pydantic.md` — conventions for defining and using Pydantic models.
@@ -293,16 +323,30 @@ You MUST run all listed tools on the host machine unless explicitly instructed t
 
 ### `mise`
 
-Use mise to discover and run project tasks. Project tasks tagged `agent` are available to agents, subject to all other project instructions and task-specific restrictions.
+Use mise to discover and run project tasks.
+All project instructions and task-specific restrictions apply.
 
-You MUST ask the developer for permission before running any other mise task or directly invoking any project script.
-Approved tasks and authorized workflows may run their configured scripts and child tasks; this does not authorize invoking those internals directly or bypassing this rule through a generic runner.
-Adding the `agent` tag to any other task requires developer approval.
+The following mise task tags define when agents may run a task.
 
-Run `mise tasks ls --no-global --hidden --tag agent` to inspect tagged task metadata.
+- `agent` — You MAY run the task within the scope of your assignment.
+- `agent-ask` — You MAY propose the task and MUST have explicit developer permission to run it.
+
+You MUST also have explicit developer permission to run any other mise task or directly invoke a project script.
+An explicit request from the developer counts as permission.
+Do not ask again if the developer has already authorized the operation.
+Permission covers only the requested operation.
+
+Approved tasks and authorized workflows may run their configured scripts and child tasks.
+This does not authorize invoking those internals directly or bypassing this rule through a generic runner.
+Adding either tag to a task requires developer approval.
+A task MUST NOT have both tags.
+
+Run `mise tasks ls --json --no-global --hidden --tag agent --tag agent-ask` to inspect task tags and sources.
 Pass task arguments after `--`, for example `mise run <task> -- <arguments>`.
 
-The following tasks are available to agents. This list includes task definitions within this repository and its vendored files:
+Both lists include tasks defined in this repository and its vendored files.
+
+#### Tasks tagged `agent`
 
 - `mise run backend:ffun` — Run the backend CLI in the development container
 - `mise run backend:poetry` — Run Poetry in the backend development container
@@ -335,22 +379,30 @@ The following tasks are available to agents. This list includes task definitions
 - `mise run frontend:run` — Run a command in the frontend development container
 - `mise run frontend:test` — Run frontend tests
 - `mise run harness:agents.md:generate` — Regenerate AGENTS.md
-- `mise run harness:generate` — Regenerate harness
-- `mise run harness:load` — Update shared harness
-- `mise run harness:lock:check` — Check for unapplied harness source changes
-- `mise run harness:skills:install` — Install shared harness skills
-- `mise run harness:specs:install` — Install selected shared harness specifications
+- `mise run harness:generate` — Regenerate AGENTS.md, Codex configuration and roles from project inputs
+- `mise run harness:lock:check` — Compare installed copies with the catalog and verify the harness source lock
 - `mise run journal:tail` — Show or follow project journal records
 - `mise run journal:task` — Run Taskwarrior with the project journal configuration
+
+#### Tasks tagged `agent-ask`
+
+- `mise run harness:initialize` — Load the harness, install configured files, regenerate outputs and check the source lock
+- `mise run harness:install` — Install all configured files or a requested subset from the shared catalog
+- `mise run harness:load` — Update the shared harness checkout
+- `mise run harness:lock:record` — Record harness source hashes when installed copies match the catalog
+- `mise run harness:return` — Copy project edits back to the shared catalog for all configured files or a requested subset
 
 ### `donna`
 
 Use Donna to run project-local deterministic workflows.
 
-Run Donna workflows only when explicitly instructed to do so by the developer or by the project instructions.
+Run Donna workflows only when explicitly instructed by the developer, project instructions, or an active Donna workflow.
+If a parent action request asks you to run a child workflow, complete the child workflow before completing the parent action request.
 Do not run workflows on your own initiative.
 
 When you run Donna workflows: Donna controls workflow state and execution flow, you follow the instructions provided by Donna.
+In a `complete-action-request` command, replace `<action-request-id>` with the `action_request_id` from the same action request cell.
+Keep the other arguments unchanged.
 
 Run `donna -p llm skill usage` when:
 
@@ -359,6 +411,8 @@ Run `donna -p llm skill usage` when:
 - You need to perform an operation that is not covered by instructions.
 
 Run `donna -p llm new-session` when the developer explicitly instructs you to start a new **Donna** session.
+
+After adding, editing, moving, or deleting a Donna workflow, run `mise run harness:generate` and review the regenerated `AGENTS.md`.
 
 Here is a list of available workflows.
 
@@ -375,16 +429,12 @@ consistency issue or checker failure needs agent judgment.
 Run `donna -p llm run @/workflows/polish-backend.donna.md` to execute the workflow.
 
 Format backend code, run semantic and spelling checks, check the development CLI, and run backend tests.
-The workflow covers backend application code and tests, along with the dependencies, configuration, environments, tasks, scripts, and workflow logic that affect these checks.
-Successful completion means these checks pass against the final repository state.
 
 #### Frontend Polish Workflow
 
 Run `donna -p llm run @/workflows/polish-frontend.donna.md` to execute the workflow.
 
 Format frontend code, run type and spelling checks, and run frontend tests.
-The workflow covers frontend application code and tests, along with the dependencies, configuration, environments, tasks, scripts, and workflow logic that affect these checks.
-Successful completion means these checks pass against the final repository state.
 
 
 ### `depmesh`
@@ -393,9 +443,25 @@ Successful completion means these checks pass against the final repository state
 
 Agents MUST use `depmesh` to discover dependency types supported by its configuration.
 
-The `governed_by` relation identifies the specifications that govern an artifact.
-Agents MUST read each returned specification in full before making decisions about the artifact, reviewing it, or changing it.
-Agents MUST follow the applicable requirements in those specifications.
+Agents SHOULD look for opportunities to improve dependency discovery through `depmesh`.
+
+When the project's structure or dependencies change, agents SHOULD review and update the `depmesh` configuration to maintain full coverage of dependencies within existing relations.
+
+Agents MUST obtain the developer's permission before adding a new relation.
+
+Agents SHOULD propose a new relation only when all of the following conditions hold.
+
+- The changes being made introduce a kind of dependency between files that is new to the project.
+- No existing relation represents this kind of dependency.
+- Discovering dependencies through the relation would help agents perform their work.
+- The relation is straightforward to express in `depmesh`.
+- Project contracts, conventions, or explicit declarations establish the relation.
+
+When in doubt about whether a new relation is warranted, agents SHOULD refrain from proposing it.
+
+Agents MUST run `depmesh -p llm dependencies @/path/to/artifact` before making decisions about the artifact, reviewing it, or changing it.
+`@/path/to/artifact` is a project root-relative path to the artifact being queried.
+Agents MUST follow the applicable requirements in returned relations.
 
 At the start of each work session, read the `depmesh` usage instructions for details:
 
@@ -626,15 +692,16 @@ Feeds Fun extends the shared area catalog in `./specs/meta/directories.md` with 
 
 ## Goal of the document
 
-This document describes language conventions for specifications and for written communication among agents and with the developer.
+This document describes language conventions for project documentation, specifications, and written communication among agents and with the developer.
 
 ## Scope
 
-This specification applies to prose in specifications and to messages agents write to one another or to the developer.
+This specification applies to prose in project documentation and specifications.
+It also applies to messages agents write to one another or to the developer.
 
 ## Prose
 
-Prose SHOULD address its intended human readers and provide the context they need.
+Prose SHOULD give its primary readers the context they need.
 Prose SHOULD explain or reference project knowledge that readers need to understand or act on the text.
 Prose SHOULD use a limited vocabulary of familiar words and keep sentence structures simple.
 Prose SHOULD NOT use rare, ornate, invented, or needlessly formal wording when familiar wording conveys the intended meaning.
@@ -651,6 +718,12 @@ A sentence SHOULD name the actor when responsibility matters.
 Long noun phrases SHOULD be rewritten when they obscure relationships between components, actions, or properties.
 A sentence SHOULD repeat a name when a pronoun or other reference could identify more than one thing.
 
+Prose SHOULD use direct, affirmative phrasing by default.
+Agent instructions SHOULD state actions and their conditions directly.
+When humans are the primary readers, prose SHOULD use a direct contrast if both sides are accurate and the comparison helps readers recognize a problem, understand a tradeoff, or see why an action matters.
+
+Revisions SHOULD preserve the author's intended meaning and emphasis.
+
 Prose SHOULD state conditions, alternatives, and the order of actions explicitly where they affect interpretation.
 Prose SHOULD state quantities, units, and bounds precisely where they affect behavior.
 Distinctions such as “all” versus “some” or “either” versus “both” SHOULD be explicit where they affect behavior.
@@ -659,7 +732,7 @@ Vague qualifiers such as “fast,” “adequate,” or “normally” SHOULD be
 Prose SHOULD NOT use idioms, decorative metaphors, or promotional claims.
 Prose SHOULD NOT use rhetorical questions or filler.
 Prose SHOULD state uncertainty and missing information plainly where they affect interpretation.
-A specification or message MAY depart from these recommendations when doing so improves readability or when strict adherence would add little practical value.
+A document whose primary readers are humans MAY depart from these prose recommendations when doing so improves readability or when strict adherence offers those readers little practical value.
 
 ## Normative requirements
 
@@ -688,6 +761,25 @@ The content of programming specifications is out of scope.
 Programming specifications MUST be applied to newly written code.
 Existing implementations and artifacts MUST NOT be changed retroactively to conform to a programming specification unless the developer explicitly requests the change.
 This restriction applies regardless of how the change is made, including when it is carried out by newly written code.
+
+## Naming
+
+These conventions apply to names chosen by the project.
+
+Names of code elements SHOULD identify the concepts they represent or the responsibilities they own.
+Names SHOULD use established project terms.
+Names SHOULD be unambiguous in the context where they are used, including in relation to language and framework concepts.
+Module and source-file names SHOULD identify durable responsibilities rather than incidental implementation techniques.
+
+Type names SHOULD be singular when each instance or enum member represents one concept.
+Plural type names SHOULD identify collections or groups of related values.
+Enum member names SHOULD describe the meaning of the values they represent.
+
+Names that form part of a public interface or a persisted or externally exchanged representation SHOULD remain stable while the concepts they identify remain unchanged.
+Changes to those names MUST follow the applicable compatibility contract.
+
+**Example:** A type named `Shipment` represents one shipment, while `Shipments` can represent a collection of shipments.
+Both can belong to a module named `shipments`.
 
 ## Enums for closed sets
 
@@ -737,6 +829,12 @@ Code SHOULD use static exhaustiveness checking to verify that coverage when supp
 Callers MUST NOT rely on behavior outside the interface’s contract, including implementation details they can see in the source code or observe at runtime.
 
 A module MAY expose a public interface before it has production callers if a current requirement calls for the capability and direct tests verify the interface’s documented contract.
+
+### Visibility
+
+A code element's visibility MUST follow its intended interface contract.
+Private visibility MUST express an intentional restriction on use outside the element's owning scope.
+The absence of current external callers MUST NOT by itself justify private visibility.
 
 ## Types at module boundaries
 

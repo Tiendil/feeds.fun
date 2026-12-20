@@ -2,19 +2,27 @@
 
 ```toml donna
 kind = "donna.lib.workflow"
-start_operation_id = "run_backend_format_autoflake"
+start_operation_id = "intro"
 ```
 
 Format backend code, run semantic and spelling checks, check the development CLI, and run backend tests.
-The workflow covers backend application code and tests, along with the dependencies, configuration, environments, tasks, scripts, and workflow logic that affect these checks.
-Successful completion means these checks pass against the final repository state.
+
+## Introduction
+
+```toml donna
+id = "intro"
+kind = "donna.lib.output"
+fsm_mode = "start"
+next_operation_id = "run_backend_format_autoflake"
+```
+
+{{ donna.lib.include("@/.harness/workflows/polish/conventions.md") }}
 
 ## Run backend formatting: autoflake
 
 ```toml donna
 id = "run_backend_format_autoflake"
 kind = "donna.lib.run_script"
-fsm_mode = "start"
 save_stdout_to = "backend_format_autoflake_output"
 goto_on_success = "run_backend_format_isort"
 goto_on_failure = "fix_backend_format_autoflake"
@@ -25,7 +33,7 @@ goto_on_failure = "fix_backend_format_autoflake"
 
 set -e
 
-mise run format:backend:autoflake
+mise run format:backend:autoflake 2>&1
 ```
 
 ## Fix backend formatting: autoflake
@@ -39,8 +47,7 @@ kind = "donna.lib.request_action"
 {{ donna.lib.task_variable("backend_format_autoflake_output") }}
 ```
 
-1. Fix backend autoflake formatting issues reported above.
-2. `{{ donna.lib.goto("run_backend_format_autoflake") }}`
+{{ donna.lib.goto("run_backend_format_autoflake") }}
 
 ## Run backend formatting: isort
 
@@ -57,7 +64,7 @@ goto_on_failure = "fix_backend_format_isort"
 
 set -e
 
-mise run format:backend:isort
+mise run format:backend:isort 2>&1
 ```
 
 ## Fix backend formatting: isort
@@ -71,8 +78,7 @@ kind = "donna.lib.request_action"
 {{ donna.lib.task_variable("backend_format_isort_output") }}
 ```
 
-1. Fix backend isort formatting issues reported above.
-2. `{{ donna.lib.goto("run_backend_format_autoflake") }}`
+{{ donna.lib.goto("run_backend_format_autoflake") }}
 
 ## Run backend formatting: black
 
@@ -80,7 +86,7 @@ kind = "donna.lib.request_action"
 id = "run_backend_format_black"
 kind = "donna.lib.run_script"
 save_stdout_to = "backend_format_black_output"
-goto_on_success = "run_backend_semantics_tach"
+goto_on_success = "check_backend_format"
 goto_on_failure = "fix_backend_format_black"
 ```
 
@@ -89,7 +95,7 @@ goto_on_failure = "fix_backend_format_black"
 
 set -e
 
-mise run format:backend:black
+mise run format:backend:black 2>&1
 ```
 
 ## Fix backend formatting: black
@@ -103,8 +109,39 @@ kind = "donna.lib.request_action"
 {{ donna.lib.task_variable("backend_format_black_output") }}
 ```
 
-1. Fix backend black formatting issues reported above.
-2. `{{ donna.lib.goto("run_backend_format_autoflake") }}`
+{{ donna.lib.goto("run_backend_format_autoflake") }}
+
+## Check backend formatting
+
+```toml donna
+id = "check_backend_format"
+kind = "donna.lib.run_script"
+save_stdout_to = "backend_format_check_output"
+goto_on_success = "run_backend_semantics_tach"
+goto_on_failure = "fix_backend_format_check"
+```
+
+```bash donna script
+#!/usr/bin/env bash
+
+set -e
+
+mise run check:backend:isort 2>&1
+mise run check:backend:black 2>&1
+```
+
+## Fix backend formatting checks
+
+```toml donna
+id = "fix_backend_format_check"
+kind = "donna.lib.request_action"
+```
+
+```
+{{ donna.lib.task_variable("backend_format_check_output") }}
+```
+
+{{ donna.lib.goto("run_backend_format_autoflake") }}
 
 ## Run backend semantic checks: tach
 
@@ -121,7 +158,7 @@ goto_on_failure = "fix_backend_semantics_tach"
 
 set -e
 
-mise run check:backend:tach
+mise run check:backend:tach 2>&1
 ```
 
 ## Fix backend semantic checks: tach
@@ -135,8 +172,9 @@ kind = "donna.lib.request_action"
 {{ donna.lib.task_variable("backend_semantics_tach_output") }}
 ```
 
-1. Fix backend tach module boundary issues reported above.
-2. `{{ donna.lib.goto("run_backend_format_autoflake") }}`
+{{ donna.lib.include("@/.harness/workflows/polish/python/tach.md") }}
+
+{{ donna.lib.goto("run_backend_format_autoflake") }}
 
 ## Run backend semantic checks: autoflake check
 
@@ -153,7 +191,7 @@ goto_on_failure = "fix_backend_semantics_autoflake_check"
 
 set -e
 
-mise run check:backend:autoflake
+mise run check:backend:autoflake 2>&1
 ```
 
 ## Fix backend semantic checks: autoflake check
@@ -167,8 +205,7 @@ kind = "donna.lib.request_action"
 {{ donna.lib.task_variable("backend_semantics_autoflake_output") }}
 ```
 
-1. Fix backend autoflake semantic issues reported above.
-2. `{{ donna.lib.goto("run_backend_format_autoflake") }}`
+{{ donna.lib.goto("run_backend_format_autoflake") }}
 
 ## Run backend semantic checks: flake8
 
@@ -185,7 +222,7 @@ goto_on_failure = "fix_backend_semantics_flake8"
 
 set -e
 
-mise run check:backend:flake8
+mise run check:backend:flake8 2>&1
 ```
 
 ## Fix backend semantic checks: flake8
@@ -199,10 +236,9 @@ kind = "donna.lib.request_action"
 {{ donna.lib.task_variable("backend_semantics_flake8_output") }}
 ```
 
-1. Fix backend flake8 issues reported above.
-2. `{{ donna.lib.goto("run_backend_format_autoflake") }}`
-
 {{ donna.lib.include("@/.harness/workflows/polish/python/flake8.md") }}
+
+{{ donna.lib.goto("run_backend_format_autoflake") }}
 
 ## Run backend semantic checks: mypy
 
@@ -219,7 +255,7 @@ goto_on_failure = "fix_backend_semantics_mypy"
 
 set -e
 
-mise run check:backend:mypy
+mise run check:backend:mypy 2>&1
 ```
 
 ## Fix backend semantic checks: mypy
@@ -233,10 +269,9 @@ kind = "donna.lib.request_action"
 {{ donna.lib.task_variable("backend_semantics_mypy_output") }}
 ```
 
-1. Fix backend mypy issues reported above.
-2. `{{ donna.lib.goto("run_backend_format_autoflake") }}`
-
 {{ donna.lib.include("@/.harness/workflows/polish/python/mypy.md") }}
+
+{{ donna.lib.goto("run_backend_format_autoflake") }}
 
 ## Run backend semantic checks: poetry check
 
@@ -253,7 +288,7 @@ goto_on_failure = "fix_backend_semantics_poetry_check"
 
 set -e
 
-mise run check:backend:poetry
+mise run check:backend:poetry 2>&1
 ```
 
 ## Fix backend semantic checks: poetry check
@@ -267,8 +302,7 @@ kind = "donna.lib.request_action"
 {{ donna.lib.task_variable("backend_semantics_poetry_check_output") }}
 ```
 
-1. Fix backend poetry-check issues reported above.
-2. `{{ donna.lib.goto("run_backend_format_autoflake") }}`
+{{ donna.lib.goto("run_backend_format_autoflake") }}
 
 ## Run backend spellcheck
 
@@ -285,7 +319,7 @@ goto_on_failure = "fix_backend_spellcheck"
 
 set -e
 
-mise run check:backend:spelling
+mise run check:backend:spelling 2>&1
 ```
 
 ## Fix backend spellcheck
@@ -299,8 +333,9 @@ kind = "donna.lib.request_action"
 {{ donna.lib.task_variable("backend_spellcheck_output") }}
 ```
 
-1. Fix backend spellcheck issues reported above.
-2. `{{ donna.lib.goto("run_backend_format_autoflake") }}`
+{{ donna.lib.include("@/.harness/workflows/polish/codespell.md") }}
+
+{{ donna.lib.goto("run_backend_format_autoflake") }}
 
 ## Run runtime checks: help
 
@@ -317,7 +352,7 @@ goto_on_failure = "fix_runtime_checks_help"
 
 set -e
 
-mise run check:backend:cli:help
+mise run check:backend:cli:help 2>&1
 ```
 
 ## Fix runtime checks: help
@@ -331,8 +366,7 @@ kind = "donna.lib.request_action"
 {{ donna.lib.task_variable("runtime_checks_help_output") }}
 ```
 
-1. Fix runtime help-check issues reported above.
-2. `{{ donna.lib.goto("run_backend_format_autoflake") }}`
+{{ donna.lib.goto("run_backend_format_autoflake") }}
 
 ## Run runtime checks: print configs
 
@@ -349,7 +383,7 @@ goto_on_failure = "fix_runtime_checks_print_configs"
 
 set -e
 
-mise run check:backend:cli:configs
+mise run check:backend:cli:configs 2>&1
 ```
 
 ## Fix runtime checks: print configs
@@ -363,8 +397,7 @@ kind = "donna.lib.request_action"
 {{ donna.lib.task_variable("runtime_checks_print_configs_output") }}
 ```
 
-1. Fix runtime print-configs issues reported above.
-2. `{{ donna.lib.goto("run_backend_format_autoflake") }}`
+{{ donna.lib.goto("run_backend_format_autoflake") }}
 
 ## Run backend tests
 
@@ -382,7 +415,7 @@ timeout = 300
 
 set -e
 
-mise run backend:test -- --maxfail=1
+mise run backend:test -- --maxfail=1 2>&1
 ```
 
 ## Fix broken test
@@ -396,9 +429,9 @@ kind = "donna.lib.request_action"
 {{ donna.lib.task_variable("backend_tests_output") }}
 ```
 
-1. If the test is broken because of `FFUN_LIBRARIAN_TAG_PROCESSORS_CONFIG` or `FFUN_FEEDS_COLLECTIONS_COLLECTION_CONFIGS`, tell the developer about the problem and wait for it to be fixed; do not complete this action request.
-2. Fix the broken backend test reported above.
-3. `{{ donna.lib.goto("run_backend_format_autoflake") }}`
+If `FFUN_LIBRARIAN_TAG_PROCESSORS_CONFIG` or `FFUN_FEEDS_COLLECTIONS_COLLECTION_CONFIGS` caused the failure, tell the developer and wait for the problem to be fixed before completing this action request.
+
+{{ donna.lib.goto("run_backend_format_autoflake") }}
 
 ## Finish
 

@@ -196,6 +196,13 @@ Error tests SHOULD cover:
 - custom message formatting.
 - custom structured details.
 
+When testing that an operation reports the expected error, tests SHOULD compare the reported code with the code declared by the expected error.
+
+When testing that an error code remains compatible with an external contract, tests SHOULD compare the reported code with the exact value specified by that contract, independently of the production declaration.
+
+**Example:** A CLI test can verify that a missing configuration file produces the code declared by `ConfigNotFound`.
+A compatibility test can independently verify that the CLI reports `config_not_found` because external tools rely on that exact value.
+
 Tests for exception boundaries SHOULD verify that expected low-level failures, including failures when validating external input, are converted into the errors, warnings, or persisted error states defined by the boundary’s contract.
 
 ### HTTP API implementations
@@ -240,22 +247,22 @@ Component tests SHOULD NOT assert private component internals, exact child imple
 
 ### CLI tests
 
-Automated CLI tests SHOULD cover only helpers that own non-trivial behavior and can be tested without invoking the command runner.
+Automated tests MUST cover application-owned CLI behavior.
+Tests of application-owned behavior that depends on CLI invocation MUST exercise the command interface.
+Applicable contracts include:
 
-Command helper tests SHOULD cover:
+- command selection and wiring of arguments and options.
+- parsing and validation at the CLI boundary.
+- stable output and protocol shapes.
+- mapping and delivery of warnings and errors.
+- exit-status mapping.
+- invocation lifecycle.
 
-- parsing or validation helpers extracted from commands.
-- output-shaping helpers when they return structured data.
-- command-adjacent workflows that are callable without invoking the CLI runner.
-- warnings or errors produced by those narrow helpers.
+Domain logic and non-trivial command helpers MUST have direct automated tests at their owning boundaries.
+CLI integration tests SHOULD use representative domain cases when verifying CLI-specific contracts.
+CLI tests SHOULD NOT repeat domain or shared-library test cases unless the repetition verifies a CLI-specific contract.
 
-Full CLI execution is assumed to be covered by manual testing, including the following.
-
-- argument parsing.
-- option validation.
-- command wiring.
-- exit behavior.
-- error output.
+Manual smoke tests MAY supplement automated CLI tests.
 
 ### Background processing
 
@@ -332,6 +339,9 @@ Rendered output tests MAY assert selected lines, fields, or records when exact t
 Exact comparisons are useful when callers depend on the rendering itself.
 
 Security-sensitive sanitization tests SHOULD assert both allowed output and removed unsafe input.
+
+When an operation’s contract defines mutually exclusive outcomes, tests SHOULD verify the expected outcome and exclude the others.
+A single assertion MAY establish both conditions.
 
 When a test uses logs to verify branch-specific behavior, it MUST assert both expected log counts and zero counts for mutually exclusive branch log events.
 

@@ -43,6 +43,21 @@ Production code MAY use `assert` solely for static type narrowing when prior val
 Input validation and correct behavior for conforming calls MUST work with assertions disabled.
 Production code MUST NOT explicitly raise `AssertionError`.
 
+## Static typing suppressions
+
+A static typing suppression MAY be used only for an understood checker limitation when validation, construction, or a documented caller or library contract already establishes the guarantee that the checker cannot recognize.
+Suppressions MUST use the narrowest practical scope and the relevant checker error codes when supported by the checker.
+When the reason for a suppression is not evident from the surrounding code or a documented contract, an adjacent comment MUST explain the guarantee.
+
+When values already have their intended semantic types but the checker cannot recognize a guaranteed relationship between them at the point of use, code SHOULD prefer a local suppression to a cast or redundant runtime conversion introduced solely to silence the finding.
+Code MAY use `typing.cast(...)` to express a type established by validation, construction, or a documented contract when the resulting static type is useful to code that consumes the value.
+
+Suppressions and casts MUST NOT replace required runtime validation or semantic-type construction.
+Suppressions and casts MUST NOT conceal actual type mismatches or unsafe conversions of untrusted data.
+
+As an exception to the established-type and type-mismatch rules, tests MAY use a local suppression or cast to pass deliberately mismatched input when verifying runtime input handling required by the tested contract.
+The test MUST make the intentional mismatch evident.
+
 ## Semantic primitive types
 
 Mappings keyed by semantic ids SHOULD use the semantic id type when possible.
@@ -53,9 +68,20 @@ For example, a type checker can reject a `CustomerId` argument to a function exp
 
 Semantic primitive types SHOULD be owned by the module that owns the corresponding concept.
 
-## Optional values
+## Optional and sentinel values
 
-Optional values in internal Python code MUST be represented with `None` instead of sentinel strings.
+Optional values in internal Python code MUST use `None` when it unambiguously represents absence.
+Code SHOULD use a dedicated sentinel when it needs to distinguish an additional state from ordinary values and `None`.
+Sentinels crossing typed interfaces MUST have distinct types.
+Sentinels MUST NOT use magic strings or numbers.
+
+Projects whose minimum supported Python version is 3.15 or later SHOULD use the standard `sentinel()` mechanism when the required framework contracts support it.
+Projects that cannot use the standard mechanism across their supported Python versions or with a required framework contract SHOULD represent sentinels as zero-field `typing.NamedTuple` value types.
+Projects SHOULD use the same sentinel representation across all supported Python versions.
+
+Standard sentinels MUST be compared by identity.
+Named tuple sentinels MUST be compared by value.
+Sentinels MUST preserve their semantics through copying, validation, and serialization when those operations form part of their interface contract.
 
 ## Class instance layout
 

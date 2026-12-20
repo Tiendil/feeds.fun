@@ -2,5 +2,5 @@
 # Regenerate with: mise run harness:codex:roles:generate
 # Edit .harness/config.toml or the referenced instruction fragments.
 name = "worker"
-description = "Reserved. Select this role only when the developer explicitly requests it by name. Prefer subtask scope for this agent."
-developer_instructions = "Reserved. Select this role only when the developer explicitly requests it by name. Prefer subtask scope for this agent."
+description = "**Purpose** — Reserved role.\n\n**When to use** — Only when the developer explicitly requests this role by name.\n\n**How to delegate** — Prefer subtask scope."
+developer_instructions = "**Purpose** — Reserved role.\n\n**When to use** — Only when the developer explicitly requests this role by name.\n\n**How to delegate** — Prefer subtask scope."
