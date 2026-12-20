@@ -363,22 +363,20 @@ Both shutdown commands also stop and remove shared services, including PostgreSQ
 
 ## Shared harness
 
-The [shared harness](https://github.com/Tiendil/harness) provides common agent instructions, specifications, and skills. Its checkout is needed to:
-
-- Regenerate `AGENTS.md` from fragments: `mise run harness:agents.md:generate`.
-- Regenerate Codex configuration: `mise run harness:codex:generate`.
-- Refresh specifications copied from the harness: `mise run harness:specs:install`.
-- Refresh skills copied from the harness: `mise run harness:skills:install`.
-
-Prepare it from the Feeds Fun repository root:
+The [shared harness](https://github.com/Tiendil/harness) provides common agent instructions, specifications, skills, and Polish workflow fragments.
+Ordinary application development tasks do not require a harness checkout.
+To refresh shared files or regenerate agent instructions and Codex files, prepare the checkout from the Feeds Fun repository root.
 
 ```sh
 mise bootstrap repos apply
 ```
 
-This checks out the harness in `.vendor/shared-harness` using the repository and version configured in [`.harness/config.toml`](.harness/config.toml). To update the checkout later, run `mise run harness:load` before regenerating instructions or refreshing shared specifications and skills.
+This checks out the harness in `.vendor/shared-harness` using the repository and version configured in [`.harness/config.toml`](.harness/config.toml).
+For an approved update, run `mise run harness:load` and then `mise run harness:install`.
 
-Run `mise run harness:generate` to regenerate all harness artifacts.
+Generation requires `python3` (3.12 or newer), `cog`, and `donna` on the host’s `PATH`.
+Run `mise run harness:generate` to regenerate `AGENTS.md`, Codex configuration, and worker roles from local copies.
+After reviewing the update, run `mise run harness:lock:record` and then `mise run harness:lock:check`.
 
 ## Utils
 

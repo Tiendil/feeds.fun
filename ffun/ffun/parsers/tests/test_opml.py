@@ -194,6 +194,56 @@ class TestExtractFeeds:
             uid=url_to_uid(expected_url),
         )
 
+    def test_opml_with_rss_outline_without_xml_url(self) -> None:
+        content = """
+<opml version="2.0">
+<body>
+  <outline type="rss" text="Some feed" title="Some feed" />
+</body>
+</opml>
+        """
+
+        with pytest.raises(errors.OPMLNoFeedUrl):
+            extract_feeds(content)
+
+    @pytest.mark.parametrize("xml_url", ["", " "])
+    def test_rss_outline_with_blank_xml_url(self, xml_url: str) -> None:
+        content = f'<opml><body><outline type="rss" text="Some feed" xmlUrl="{xml_url}" /></body></opml>'
+
+        with pytest.raises(errors.OPMLNoFeedUrl):
+            extract_feeds(content)
+
+    @pytest.mark.parametrize("xml_url", ["", " "])
+    def test_category_with_blank_xml_url(self, xml_url: str) -> None:
+        content = f"""
+<opml version="2.0">
+<body>
+  <outline text="Subscriptions" xmlUrl="{xml_url}">
+    <outline type="rss" xmlUrl="https://example.com/feed" />
+  </outline>
+</body>
+</opml>
+        """
+
+        (info,) = extract_feeds(content)
+
+        assert info.url == "https://example.com/feed"
+
+    def test_opml_with_nested_rss_outline_without_xml_url(self) -> None:
+        content = """
+<opml version="2.0">
+<body>
+  <outline text="Subscriptions" title="Subscriptions">
+    <outline type="rss" xmlUrl="https://example.com/feed" />
+    <outline type="rss" text="Broken feed" />
+  </outline>
+</body>
+</opml>
+        """
+
+        with pytest.raises(errors.MalformedOPML):
+            extract_feeds(content)
+
 
 class TestExtractBody:
 

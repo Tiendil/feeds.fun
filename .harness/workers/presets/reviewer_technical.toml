@@ -1,0 +1,11 @@
+name = "reviewer_technical"
+description = { file = "../descriptions/reviewer_technical.md" }
+fragments = [
+  "../roles/reviewer_technical.md",
+  "../behaviors/communication.md",
+  "../behaviors/consent.md",
+  "../behaviors/write_ownership.md",
+  "../behaviors/writing_tests_prohibited.md",
+  "../behaviors/complex_research_prohibited.md",
+  "../behaviors/final_review.md",
+]

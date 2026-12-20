@@ -152,7 +152,10 @@ Module-specific rules MAY refine those permissions or define explicit exceptions
 **Rationale:** Kind-based dependency rules remain stable when modules are added or reorganized.
 Individual dependencies can be maintained in tools that enforce those rules.
 
-Dependencies between modules MUST form an acyclic graph.
+The production module dependency graph MUST be acyclic.
+Dependencies originating in tests and test support code SHOULD be excluded from the production module dependency graph.
+Tests MAY reuse test helpers exposed by other modules regardless of the dependency directions permitted between their production modules.
+Production code MUST NOT depend on test code.
 
 A project MUST define which interfaces it exposes at each governed module or role boundary, which callers may use them, and how callers access them.
 A project MUST define interface exposure and access using rules based on shared criteria, such as roles, visibility markers, or naming patterns.

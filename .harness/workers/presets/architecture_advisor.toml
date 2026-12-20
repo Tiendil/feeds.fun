@@ -1,0 +1,11 @@
+name = "architecture_advisor"
+description = { file = "../descriptions/architecture_advisor.md" }
+fragments = [
+  "../roles/architecture_advisor.md",
+  "../behaviors/communication.md",
+  "../behaviors/consent.md",
+  "../behaviors/write_ownership.md",
+  "../behaviors/writing_tests_prohibited.md",
+  "../behaviors/complex_research_prohibited.md",
+  "../behaviors/final_review_prohibited.md",
+]

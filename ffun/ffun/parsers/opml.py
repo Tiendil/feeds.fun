@@ -43,9 +43,14 @@ def extract_feeds(data: str) -> list[FeedInfo]:
 
 
 def _extract_rss_feed(outline: ET.Element) -> FeedInfo | None:
+    xml_url = outline.attrib.get("xmlUrl")
+
+    if not xml_url or not xml_url.strip():
+        raise errors.OPMLNoFeedUrl()
+
     # TODO: here we may want to detect custom URL schemes from the source of the OPML file
     #       for example, "newsletter:", and make something with them
-    url = normalize_classic_unknown_url(UnknownUrl(outline.attrib["xmlUrl"]))
+    url = normalize_classic_unknown_url(UnknownUrl(xml_url))
 
     if url is None:
         return None
@@ -71,8 +76,8 @@ def extract_feeds_records(body: ET.Element) -> Generator[FeedInfo, None, None]: 
 
         outline_type = outline.attrib.get("type")
 
-        # small hack to fix OPML files without type attribute
-        if outline_type is None and "xmlUrl" in outline.attrib:
+        # An untyped outline with a blank xmlUrl may contain nested feeds.
+        if outline_type is None and outline.attrib.get("xmlUrl", "").strip():
             outline_type = "rss"
 
         if outline_type is not None:

@@ -21,6 +21,10 @@ class OPMLNoBody(MalformedOPML):
     pass
 
 
+class OPMLNoFeedUrl(MalformedOPML):
+    pass
+
+
 class MalformedFeed(Error):
     pass
 

@@ -46,7 +46,14 @@ The `Changes` section SHOULD be present when the version contains notable user-v
 
 The `Migration` section MUST be present when users need to perform manual steps before, during, or after upgrading.
 
-The `Deprecations` section MUST be present when the version deprecates features, behaviors, APIs, commands, configuration fields, or documented workflows.
+The `Deprecations` section MUST be present when the version deprecates any of the following.
+
+- Features.
+- Behaviors.
+- APIs.
+- Commands.
+- Configuration fields.
+- Documented workflows.
 
 Additional `h3` sections MAY be used when a version needs a distinct category that is not covered by `Migration`, `Changes`, or `Deprecations`.
 
@@ -64,6 +71,9 @@ When an entry references a pull request or another task tracker, the reference S
 
 Each bullet entry SHOULD include a short description of the change, deprecation, migration instruction, or other notable item.
 
+Instructions in the `Migration` section MUST use the imperative mood.
+Entries in the `Changes` and `Deprecations` sections MUST use the past tense.
+
 Additional details MAY be added as nested bullet points under the main entry when the detail helps users understand the impact or required action.
 
 ## Example
@@ -73,7 +83,7 @@ Additional details MAY be added as nested bullet points under the main entry whe
 
 ### Migration
 
-- <prefix>-aaa (gh-xxx) - <short migration instruction>
+- <prefix>-aaa (gh-xxx) - Rename `config.ini` to `app.ini`.
 - <prefix>-bbb (gh-yyy) - <short migration instruction>
   - <additional details if needed>
   - <additional details if needed>
@@ -82,9 +92,9 @@ Additional details MAY be added as nested bullet points under the main entry whe
 
 ### Changes
 
-- <prefix>-ddd (gh-zzz) - <short description of the change>
+- <prefix>-ddd (gh-zzz) - Added JSON output.
 
 ### Deprecations
 
-- <prefix>-eee (gh-www) - <short description of the deprecation>
+- <prefix>-eee (gh-www) - Deprecated the `--verbose` flag.
 ```

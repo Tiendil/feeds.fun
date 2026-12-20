@@ -1,0 +1,11 @@
+name = "qa_automation"
+description = { file = "../descriptions/qa_automation.md" }
+fragments = [
+  "../roles/qa_automation.md",
+  "../behaviors/communication.md",
+  "../behaviors/consent.md",
+  "../behaviors/write_ownership.md",
+  "../behaviors/writing_tests.md",
+  "../behaviors/complex_research_prohibited.md",
+  "../behaviors/final_review_prohibited.md",
+]

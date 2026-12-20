@@ -2,19 +2,27 @@
 
 ```toml donna
 kind = "donna.lib.workflow"
-start_operation_id = "run_frontend_format"
+start_operation_id = "intro"
 ```
 
 Format frontend code, run type and spelling checks, and run frontend tests.
-The workflow covers frontend application code and tests, along with the dependencies, configuration, environments, tasks, scripts, and workflow logic that affect these checks.
-Successful completion means these checks pass against the final repository state.
+
+## Introduction
+
+```toml donna
+id = "intro"
+kind = "donna.lib.output"
+fsm_mode = "start"
+next_operation_id = "run_frontend_format"
+```
+
+{{ donna.lib.include("@/.harness/workflows/polish/conventions.md") }}
 
 ## Run frontend formatting
 
 ```toml donna
 id = "run_frontend_format"
 kind = "donna.lib.run_script"
-fsm_mode = "start"
 save_stdout_to = "frontend_format_output"
 goto_on_success = "run_frontend_semantics"
 goto_on_failure = "fix_frontend_format"
@@ -25,7 +33,7 @@ goto_on_failure = "fix_frontend_format"
 
 set -e
 
-mise run format:frontend:prettier
+mise run format:frontend:prettier 2>&1
 ```
 
 ## Fix frontend formatting
@@ -39,8 +47,7 @@ kind = "donna.lib.request_action"
 {{ donna.lib.task_variable("frontend_format_output") }}
 ```
 
-1. Fix frontend formatting issues reported above.
-2. `{{ donna.lib.goto("run_frontend_format") }}`
+{{ donna.lib.goto("run_frontend_format") }}
 
 ## Run frontend semantic checks
 
@@ -57,7 +64,7 @@ goto_on_failure = "fix_frontend_semantics"
 
 set -e
 
-mise run check:frontend:vue-tsc
+mise run check:frontend:vue-tsc 2>&1
 ```
 
 ## Fix frontend semantic checks
@@ -71,8 +78,7 @@ kind = "donna.lib.request_action"
 {{ donna.lib.task_variable("frontend_semantics_output") }}
 ```
 
-1. Fix frontend semantic issues reported above.
-2. `{{ donna.lib.goto("run_frontend_format") }}`
+{{ donna.lib.goto("run_frontend_format") }}
 
 ## Run frontend spellcheck
 
@@ -89,7 +95,7 @@ goto_on_failure = "fix_frontend_spellcheck"
 
 set -e
 
-mise run check:frontend:spelling
+mise run check:frontend:spelling 2>&1
 ```
 
 ## Fix frontend spellcheck
@@ -103,8 +109,9 @@ kind = "donna.lib.request_action"
 {{ donna.lib.task_variable("frontend_spellcheck_output") }}
 ```
 
-1. Fix frontend spellcheck issues reported above.
-2. `{{ donna.lib.goto("run_frontend_format") }}`
+{{ donna.lib.include("@/.harness/workflows/polish/codespell.md") }}
+
+{{ donna.lib.goto("run_frontend_format") }}
 
 ## Run frontend tests
 
@@ -121,7 +128,7 @@ goto_on_failure = "fix_frontend_tests"
 
 set -e
 
-mise run frontend:test -- --bail=1
+mise run frontend:test -- --bail=1 2>&1
 ```
 
 ## Fix frontend tests
@@ -135,8 +142,7 @@ kind = "donna.lib.request_action"
 {{ donna.lib.task_variable("frontend_tests_output") }}
 ```
 
-1. Fix frontend test issues reported above.
-2. `{{ donna.lib.goto("run_frontend_format") }}`
+{{ donna.lib.goto("run_frontend_format") }}
 
 ## Finish
 
