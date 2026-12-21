@@ -1,3 +1,5 @@
+import uuid
+
 import pytest
 
 from ffun.core.tests.helpers import assert_compare_xml
@@ -25,15 +27,15 @@ class TestCreateOpml:
     def test_does_not_reorder_the_input(self) -> None:
         feeds = [
             Feed(
-                id=FeedId("00000000-0000-0000-0000-000000000002"),
-                source_id=SourceId("00000000-0000-0000-0000-000000000010"),
+                id=FeedId(uuid.UUID("00000000-0000-0000-0000-000000000002")),
+                source_id=SourceId(uuid.UUID("00000000-0000-0000-0000-000000000010")),
                 url=FeedUrl(str_to_resource_url("https://example.com/feed-b")),
                 title="Feed B",
                 description="",
             ),
             Feed(
-                id=FeedId("00000000-0000-0000-0000-000000000001"),
-                source_id=SourceId("00000000-0000-0000-0000-000000000010"),
+                id=FeedId(uuid.UUID("00000000-0000-0000-0000-000000000001")),
+                source_id=SourceId(uuid.UUID("00000000-0000-0000-0000-000000000010")),
                 url=FeedUrl(str_to_resource_url("https://example.com/feed-a")),
                 title="Feed A",
                 description="",

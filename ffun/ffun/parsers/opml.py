@@ -94,7 +94,8 @@ def extract_feeds_records(body: ET.Element) -> Generator[FeedInfo, None, None]: 
 
 def create_opml(feeds: list[Feed]) -> str:
 
-    ordered_feeds = sorted(feeds, key=lambda feed: feed.title if feed.title is not None else "")
+    ordered_feeds = list(feeds)
+    ordered_feeds.sort(key=lambda feed: feed.title if feed.title is not None else "")
 
     opml = ET.Element("opml", version="2.0")
 
