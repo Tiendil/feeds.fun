@@ -445,6 +445,15 @@ Run `donna -p llm run @/workflows/polish-frontend.donna.md` to execute the workf
 Format frontend code, run type and spelling checks, and run frontend tests.
 
 
+#### Pull Request Review Workflow
+
+Run `donna -p llm run @/workflows/review-pr.donna.md` to execute the workflow.
+
+Use this workflow to assess whether an open pull request is ready to merge.
+Review the changes, discuss findings with the developer, apply agreed fixes and validate the result.
+Update the pull request only with the developer’s explicit approval.
+
+
 
 ### `depmesh`
 

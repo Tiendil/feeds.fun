@@ -5,6 +5,10 @@ kind = "donna.lib.workflow"
 start = "run_consistency_cycle()"
 vars.consistency_check_stdout.type = "string"
 vars.consistency_check_stderr.type = "string"
+vars.outcome.type = "string"
+vars.outcome.default = "blocked"
+vars.outcome.description = "Returns success when all checks pass and blocked when the checker cannot finish."
+contract.outputs = ["outcome"]
 ```
 
 Validate project consistency for artifacts affected by the current work, fixing discovered inconsistencies until every
@@ -17,9 +21,11 @@ consistency issue or checker failure needs agent judgment.
 id = "run_consistency_cycle"
 kind = "donna.lib.run_script"
 fsm_mode = "start"
+vars.success.type = "string"
+vars.success.default = "success"
 capture.consistency_check_stdout = "stdout"
 capture.consistency_check_stderr = "stderr"
-on_success = "finish_success()"
+on_success = "finish_success(outcome=success)"
 on_failure = "handle_checker_failure()"
 on_exit.10 = "fix_first_inconsistency()"
 on_exit.20 = "run_consistency_cycle()"
@@ -96,6 +102,7 @@ Stderr:
 ```toml donna
 id = "finish_success"
 kind = "donna.lib.finish"
+contract.inputs = ["outcome"]
 ```
 
 The consistency checker completed without unresolved issues in the current work.
