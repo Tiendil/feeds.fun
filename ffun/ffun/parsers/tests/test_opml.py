@@ -116,11 +116,12 @@ class TestExtractFeeds:
 
         assert [info.title for info in infos] == ["Latest"]
 
-    def test_opml_uses_outline_text_when_title_is_absent(self) -> None:
-        content = """
+    @pytest.mark.parametrize("title_attribute", ["", 'title=""', 'title="   "'])
+    def test_opml_uses_outline_text_when_title_is_missing_or_blank(self, title_attribute: str) -> None:
+        content = f"""
 <opml version="2.0">
 <body>
-  <outline type="rss" text="My Feed" xmlUrl="https://example.com/feed" />
+  <outline type="rss" text="My Feed" {title_attribute} xmlUrl="https://example.com/feed" />
 </body>
 </opml>
         """
