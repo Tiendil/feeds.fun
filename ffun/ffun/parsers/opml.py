@@ -64,7 +64,9 @@ def _extract_rss_feed(outline: ET.Element) -> FeedInfo | None:
     return FeedInfo(
         url=feed_url,
         site_url=site_url,
-        title=outline.attrib.get("title", ""),
+        # TODO: When an import creates a feed, other subscribers may see the importer's personal label.
+        # We should either store subscription titles per user or stop accepting them altogether.
+        title=outline.attrib.get("title", "").strip() or outline.attrib.get("text", "").strip(),
         description="",
         entries=[],
         uid=url_to_uid(feed_url),

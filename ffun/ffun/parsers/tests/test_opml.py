@@ -116,6 +116,33 @@ class TestExtractFeeds:
 
         assert [info.title for info in infos] == ["Latest"]
 
+    @pytest.mark.parametrize("title_attribute", ["", 'title=""', 'title="   "'])
+    def test_opml_uses_outline_text_when_title_is_missing_or_blank(self, title_attribute: str) -> None:
+        content = f"""
+<opml version="2.0">
+<body>
+  <outline type="rss" text="My Feed" {title_attribute} xmlUrl="https://example.com/feed" />
+</body>
+</opml>
+        """
+
+        infos = extract_feeds(content)
+
+        assert [info.title for info in infos] == ["My Feed"]
+
+    def test_opml_prefers_outline_title_over_text(self) -> None:
+        content = """
+<opml version="2.0">
+<body>
+  <outline type="rss" text="Feed text" title="Feed title" xmlUrl="https://example.com/feed" />
+</body>
+</opml>
+        """
+
+        infos = extract_feeds(content)
+
+        assert [info.title for info in infos] == ["Feed title"]
+
     def test_opml_removes_the_feed_url_fragment(self) -> None:
         content = '<opml><body><outline type="rss" xmlUrl="https://example.com/feed#latest" /></body></opml>'
 
