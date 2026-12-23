@@ -9,6 +9,7 @@ vars.pr.type = "integer"
 vars.pr.description = "Number of an open Tiendil/feeds.fun pull request targeting main."
 vars.target.type = "string"
 vars.discussion.type = "string"
+vars.reviewed.type = "string"
 vars.snapshot.type = "string"
 vars.candidate.type = "string"
 ```
@@ -27,20 +28,24 @@ gh api "repos/Tiendil/feeds.fun/pulls/$1" | jq -er --arg main_sha "$main_sha" '
   else error("Expected an open Feeds Fun PR into main with an existing source repository") end'
 {%- endmacro %}
 
-{% macro clean_workspace() -%}
+{% macro inspect_workspace() -%}
 session_files=$(git ls-files -- .session)
 [[ -z "$session_files" ]] || { echo "Keep session files outside Git" >&2; exit 1; }
 changes=$(git status --porcelain --untracked-files=normal -- . ':(exclude).session')
-if [[ -n "$changes" ]]; then
-    printf 'Uncommitted files\n%s\n' "$changes" >&2
-    exit 1
-fi
 for state in MERGE_HEAD CHERRY_PICK_HEAD REVERT_HEAD rebase-merge rebase-apply sequencer; do
     if [[ -e "$(git rev-parse --git-path "$state")" ]]; then
         echo "Unfinished Git operation ($state)" >&2
         exit 1
     fi
 done
+{%- endmacro %}
+
+{% macro clean_workspace() -%}
+{{ inspect_workspace() }}
+if [[ -n "$changes" ]]; then
+    printf 'Uncommitted files\n%s\n' "$changes" >&2
+    exit 1
+fi
 {%- endmacro %}
 
 {% macro check_branch() -%}
@@ -60,29 +65,29 @@ if [[ "$(git merge-base "$comparison" HEAD)" != "$base" ]]; then
     echo "The consistency checker would compare against a different base. Expected $base via $comparison." >&2
     exit 1
 fi
-untracked=$(git ls-files --others --exclude-standard -- . ':(exclude).session')
-if [[ -n "$untracked" ]]; then
-    printf 'Incremental consistency would miss these untracked files\n%s\n' "$untracked" >&2
-    exit 1
-fi
 {%- endmacro %}
 
 {% macro fingerprint() -%}
 python3 -I - <<'PY'
 import hashlib
 import os
+import stat
 import subprocess
 
-# The same reviewed files may be committed between validation and approval.
+# Include new files before the developer stages them.
 paths = subprocess.check_output([
-    "git", "ls-files", "-z", "--cached", "--", ".", ":(exclude).session",
+    "git", "ls-files", "-z", "--cached", "--others", "--exclude-standard", "--", ".", ":(exclude).session",
 ])
 digest = hashlib.sha256()
 for path in sorted(set(paths.split(b"\0"))):
     if not os.path.lexists(path):
         continue
-    digest.update(path + b"\0" + str(os.lstat(path).st_mode).encode() + b"\0")
-    if os.path.islink(path):
+    mode = os.lstat(path).st_mode
+    if stat.S_ISDIR(mode):
+        continue  # A tracked file can become a directory. Git lists its new files separately.
+    # Git tracks the file type and executable bit, independently of the checkout's umask.
+    digest.update(path + b"\0" + str(stat.S_IFMT(mode) | (mode & stat.S_IXUSR)).encode() + b"\0")
+    if stat.S_ISLNK(mode):
         digest.update(hashlib.sha256(os.readlink(path)).digest())
     else:
         with open(path, "rb") as source:
@@ -473,6 +478,8 @@ hints = ["record_findings"]
 Merge duplicates, preserve referenced IDs, and order findings by decreasing severity. Give the developer
 a short index of IDs, titles and severities. Explain once that they can ask for more evidence, approve or
 adjust a fix, accept a risk, dismiss a finding or group decisions by ID, for example “Fix R1 and R3.”
+Explain that each change needs their review and commit before the next finding. An explicit group gets one
+review and commit. Decisions that only update the local report need neither.
 Keep new issues open.
 If there are no findings, keep `None`. Then {{ donna.lib.goto("select_finding") }}.
 
@@ -490,6 +497,7 @@ on_failure = "repair_report(problem=stderr)"
 ```python donna script
 #!/usr/bin/env python3
 import re
+import subprocess
 import sys
 from pathlib import Path
 
@@ -519,6 +527,8 @@ for entry in entries[1:]:
         first = entry.strip()
 if first:
     print(first)
+    start = subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip()
+    print(f"\nReview branch commit before discussion — {start}")
     sys.exit(10)
 ```
 
@@ -566,11 +576,14 @@ End the message by asking the developer for their decision.
 If the developer asks a question, investigate as needed to answer it and update the report if the evidence changes.
 Answer the question and keep this request pending. A question grants no approval.
 
-Once the developer decides, record the exact decision, affected IDs, rationale and any alternative fix in the report.
-Leave fixes open through verification. Apply a grouped decision only to the named items.
+Once the developer decides, record the starting commit, exact decision, affected IDs, rationale and any
+alternative fix in the report. Preserve that starting commit through revisions.
+Keep the named findings open through verification and any required commit. Apply a grouped decision only
+to the named items. A TODO, test or documentation change counts as an edit even for an accepted risk.
 
-- For an approved correction, {{ donna.lib.goto("apply_correction") }}.
-- For an accepted risk or a dismissed finding, {{ donna.lib.goto("record_decision") }}.
+- For agreed edits still to make, {{ donna.lib.goto("apply_correction") }}.
+- For edits already made or commits since the discussion began, {{ donna.lib.goto("verify_correction") }}.
+- For a decision without edits, {{ donna.lib.goto("check_changes") }}.
 
 ## Apply the agreed correction
 
@@ -579,11 +592,13 @@ id = "apply_correction"
 kind = "donna.lib.request_action"
 ```
 
-Apply only the agreed correction for the recorded ID or group. Update affected specifications and documentation.
+Apply only the agreed correction or revision for the recorded ID, group or validation repair.
+Update affected specifications and documentation.
 Delegate test changes to QA automation, including meaningful regression coverage. Keep the report current.
+If the decision needs revisiting, discuss it here. Preserve the current changes and wait for the developer.
 
-- For a focused check, {{ donna.lib.goto("verify_correction") }}.
-- If the decision needs revisiting, leave the finding open and {{ donna.lib.goto("select_finding") }}.
+- When ready, {{ donna.lib.goto("verify_correction") }}.
+- If the developer stops the review, {{ donna.lib.goto("blocked") }}.
 
 ## Verify the correction
 
@@ -593,12 +608,143 @@ kind = "donna.lib.request_action"
 hints = ["record_findings"]
 ```
 
-Inspect the resulting changes. Run the relevant focused checks and verify that each agreed correction solves
-the problem without regressions. Obtain required independent reviews of the changes. Record new findings.
+Inspect staged, unstaged and new files. Review each commit since the starting commit recorded for the
+decision or validation pass, even if the workspace is clean. Confirm any unexpected history or scope with
+the developer. Run the relevant focused checks and verify that each change implements the decision without
+regressions. Obtain required independent reviews of the changes. Record new findings.
+Resolve any questions about the current decision here before moving on.
 
-- If verified, {{ donna.lib.goto("record_decision") }}.
+- If verified, {{ donna.lib.goto("check_changes") }}.
 - If the agreed correction needs more work, {{ donna.lib.goto("apply_correction") }}.
-- If further judgment is needed, {{ donna.lib.goto("select_finding") }}.
+- If verification cannot proceed, {{ donna.lib.goto("blocked") }}.
+
+## Check for changes outside the local session
+
+```toml donna
+id = "check_changes"
+kind = "donna.lib.run_script"
+arguments = ["$pr", "$target"]
+capture.reviewed = "stdout"
+on_success = "record_decision()"
+on_exit.10 = "review_and_commit()"
+on_failure = "review_blocked(problem=stderr)"
+```
+
+```bash donna script
+#!/usr/bin/env bash
+set -euo pipefail
+{{ check_branch() }}
+{{ inspect_workspace() }}
+[[ -n "$changes" ]] || exit 0
+git rev-parse HEAD
+{{ fingerprint() }}
+exit 10
+```
+
+## Recover from a failed change check
+
+```toml donna
+id = "review_blocked"
+kind = "donna.lib.request_action"
+vars.problem.type = "string"
+contract.inputs = ["problem"]
+```
+
+{{ donna.lib.task_variable("problem") | quote("md_fence", "text") }}
+
+Keep the current decision open. Diagnose the failure, preserve all work and explain any blocker to the developer.
+
+- Once safe, retry {{ donna.lib.goto("check_changes") }}.
+- If blocked, {{ donna.lib.goto("blocked") }}.
+
+## Ask the developer to review and commit the changes
+
+```toml donna
+id = "review_and_commit"
+kind = "donna.lib.request_action"
+```
+
+Inspect the full pending diff, including staged and new files. Confirm that it contains only the verified
+work for the current finding, explicitly grouped IDs or validation repairs. Preserve unrelated work and
+resolve any scope questions with the developer before requesting a commit.
+
+In one message, identify the finding IDs and original problem or the validation failure. Summarize the
+correction, show the changed files and relevant edits, and report verification results and remaining risks.
+Suggest a commit message. Ask the developer to review and commit these changes on
+`review-pr-{{ donna.lib.task_variable("pr") }}` and tell you when committed.
+
+Keep this request pending while the developer reviews. Answer questions here. Approval alone leaves the
+commit outstanding. Do not stage or commit corrections yourself.
+
+- When the developer reports a commit, {{ donna.lib.goto("verify_commit") }}.
+- For requested revisions, {{ donna.lib.goto("apply_correction") }}.
+- If the developer sets aside unrelated files, recheck the remaining scope via {{ donna.lib.goto("check_changes") }}.
+- If the developer stops the review, {{ donna.lib.goto("blocked") }}.
+
+## Verify the developer's commit
+
+```toml donna
+id = "verify_commit"
+kind = "donna.lib.run_script"
+arguments = ["$pr", "$target", "$reviewed"]
+on_success = "record_decision()"
+on_exit.10 = "inspect_commit(previous=stdout)"
+on_failure = "commit_blocked(problem=stderr)"
+```
+
+```bash donna script
+#!/usr/bin/env bash
+set -euo pipefail
+{{ check_branch() }}
+{{ clean_workspace() }}
+previous=${3%%$'\n'*}
+[[ "$(git rev-parse HEAD)" != "$previous" ]] || { echo "No new commit since review" >&2; exit 1; }
+git merge-base --is-ancestor "$previous" HEAD || { echo "Review history changed since $previous" >&2; exit 1; }
+current=$(
+{{ fingerprint() }}
+)
+parents=$(git show -s --format=%P HEAD)
+if [[ "$parents" != "$previous" || "$current" != "${3#*$'\n'}" ]]; then
+    printf '%s' "$previous"
+    exit 10
+fi
+```
+
+## Inspect unexpected commits or changes
+
+```toml donna
+id = "inspect_commit"
+kind = "donna.lib.request_action"
+vars.previous.type = "string"
+contract.inputs = ["previous"]
+```
+
+Inspect every commit in `{{ donna.lib.task_variable("previous") }}..HEAD`, including intermediate changes
+that cancel out. Compare the result with the changes presented for review. Keep the same findings open.
+Explain any differences and confirm unexpected history or scope with the developer. Verify the actual result again.
+An already committed correction needs no duplicate commit.
+
+- For renewed checks and independent reviews, {{ donna.lib.goto("verify_correction") }}.
+- For agreed revisions, {{ donna.lib.goto("apply_correction") }}.
+- If blocked, {{ donna.lib.goto("blocked") }}.
+
+## Resolve a failed commit check
+
+```toml donna
+id = "commit_blocked"
+kind = "donna.lib.request_action"
+vars.problem.type = "string"
+contract.inputs = ["problem"]
+```
+
+{{ donna.lib.task_variable("problem") | quote("md_fence", "text") }}
+
+Keep the current decision open. Diagnose the branch, history and outstanding files. Preserve all work.
+Explain what still needs the developer's attention. Wait for any missing commit or unfinished Git operation.
+
+- Once safe, retry {{ donna.lib.goto("verify_commit") }} against the same reviewed files.
+- For requested revisions, {{ donna.lib.goto("apply_correction") }}.
+- If blocked, {{ donna.lib.goto("blocked") }}.
 
 ## Record the outcome and return to the findings
 
@@ -608,12 +754,16 @@ kind = "donna.lib.request_action"
 hints = ["record_findings"]
 ```
 
-Set each affected status to `Resolved` for a verified fix, `Accepted` for an explicitly accepted risk,
-or `Dismissed` for an explicitly rejected finding. Record the resolution and verification or the developer's
-rationale. Keep other findings unchanged. Place new findings in severity order.
-Then {{ donna.lib.goto("select_finding") }}.
+Record the decision, verification and commit ID if changes were made. Set only the affected findings to
+`Resolved` for a verified fix, `Accepted` for an explicitly accepted risk, or `Dismissed` for an explicitly
+rejected finding. Record validation repairs under `## Validation`. Keep other findings unchanged.
+Place new findings in severity order. Every validation repair requires another full validation pass.
 
-## Capture the files entering validation
+- For substantive validation changes, {{ donna.lib.goto("review_correctness") }}.
+- For new findings, {{ donna.lib.goto("consolidate") }}.
+- Otherwise, {{ donna.lib.goto("select_finding") }}.
+
+## Capture the commit entering validation
 
 ```toml donna
 id = "snapshot_files"
@@ -628,8 +778,10 @@ on_failure = "validation_blocked(problem=stderr)"
 #!/usr/bin/env bash
 set -euo pipefail
 {{ check_branch() }}
+{{ clean_workspace() }}
 {{ check_consistency_scope() }}
-{{ fingerprint() }}
+commit=$(git rev-parse HEAD)
+printf '%s' "$commit"
 ```
 
 ## Choose final validation for the full change
@@ -643,12 +795,17 @@ Check the complete result including corrections. Apply the project's final valid
 artifacts. Complete any additional required validation. Include changes to checks, dependencies and environment
 when choosing Polish workflows. Every path runs Inconsistency Check after any applicable Polish workflows.
 
-During child workflows, apply agreed fixes and mechanical repairs automatically. If a child requests a
+During child workflows, apply agreed fixes and mechanical repairs automatically. If a child needs a
 substantive change outside the agreed fixes or contrary to a recorded decision, keep its request pending.
-Record the finding and obtain the developer's decision before editing.
-Present the finding and answer follow-up questions as described in
-[Discuss one finding with the developer](#discuss-one-finding-with-the-developer).
-Record the decision and verification under its ID. An accepted risk cannot turn a failed required check into a pass.
+Record the finding and follow [the discussion instructions](#discuss-one-finding-with-the-developer)
+before editing. An accepted risk cannot turn a failed required check into a pass.
+
+While the child request is pending, handle each such finding or explicitly named group separately.
+Verify the correction and obtain [developer review and commit](#ask-the-developer-to-review-and-commit-the-changes)
+for any edits before discussing another finding or completing the child request. Keep unrelated repairs separate.
+Check the branch, clean workspace and committed diff against the reviewed changes. Inspect unexpected commits
+and reverify differences. Record the decision, checks and any commit under the affected IDs.
+The parent checks for remaining repairs when the children return.
 
 - For both, {{ donna.lib.goto("polish_both") }}.
 - For backend only, {{ donna.lib.goto("polish_backend") }}.
@@ -709,15 +866,12 @@ on_failure = "validation_blocked(problem=stderr)"
 ```bash donna script
 #!/usr/bin/env bash
 set -euo pipefail
-[[ "$4" == success ]] || { echo "Inconsistency Check ended with $4" >&2; exit 1; }
 {{ check_branch() }}
+{{ inspect_workspace() }}
+[[ "$4" == success ]] || { echo "Inconsistency Check ended with $4" >&2; exit 1; }
+[[ -z "$changes" && "$(git rev-parse HEAD)" == "$3" ]] || exit 10
 {{ check_consistency_scope() }}
-current=$(
-{{ fingerprint() }}
-)
-[[ "$current" == "$3" ]] || exit 10
 git diff --stat "$base"
-git status --short -- . ':(exclude).session'
 git log --oneline "$tip..HEAD" --not "$base"
 ```
 
@@ -729,13 +883,19 @@ kind = "donna.lib.request_action"
 hints = ["record_findings"]
 ```
 
-Inspect the changes and record what the validators repaired. Review affected behavior, tests, documentation
-and specialist conclusions. Check that fixes respect prior decisions. Repeat validation against the resulting
-files, even if changes were mechanical.
+The commit entering validation, if the initial check succeeded, was
 
-- For new findings, {{ donna.lib.goto("consolidate") }}.
-- For a substantive change requiring renewed review, {{ donna.lib.goto("review_correctness") }}.
-- Otherwise, {{ donna.lib.goto("select_finding") }}.
+{{ donna.lib.task_variable("snapshot") | quote("md_fence", "text") }}
+
+Inspect every commit since that point as well as staged, unstaged and new files. If the initial check failed,
+establish which changes came from recovery first. Record the starting commit and repairs in the report.
+Check the changes against prior decisions.
+Review affected behavior, tests, documentation and specialist conclusions. Keep new findings open.
+Verify committed changes without asking for duplicate commits. Remaining repairs, including mechanical
+changes and new files, need developer review and commit before the next validation pass.
+
+- For the resulting changes, {{ donna.lib.goto("verify_correction") }}.
+- If blocked, {{ donna.lib.goto("blocked") }}.
 
 ## Handle incomplete validation
 
@@ -750,11 +910,11 @@ contract.inputs = ["problem"]
 
 Record the failure and diagnose the blocker. Keep the result unvalidated until a complete pass succeeds.
 If the comparison base differs, explain the mismatch and preserve the developer's local main. Ask before
-updating it. For new source files, ask the developer to stage them or explicitly authorize staging the
-named files. Preserve unrelated work. If the PR or main moved, integrate the new changes before review.
+updating it. Preserve unrelated work. If the PR or main moved, integrate the new changes before review.
 
-- After repair, {{ donna.lib.goto("select_finding") }}.
-- To refresh the branches, {{ donna.lib.goto("check_workspace") }}.
+- If validation or recovery changed files, {{ donna.lib.goto("review_repairs") }}.
+- After recovery without file changes, {{ donna.lib.goto("select_finding") }}.
+- To refresh the branches from a clean workspace, {{ donna.lib.goto("check_workspace") }}.
 - If blocked, {{ donna.lib.goto("blocked") }}.
 
 ## Present the local review result
@@ -775,8 +935,7 @@ Original repository, branch, tip, main and maintainer edit flag
 Check the report for open or newly discovered findings. Present the contributor's changes separately from
 the merge and review corrections. Include decisions, checks, remaining risks and the report path.
 Defer the merge recommendation until GitHub confirms the reviewed commit and reports mergeability and CI status.
-If corrections remain uncommitted, offer local completion or let the developer review and commit them.
-Stage and commit review corrections yourself only on explicit instruction. Leave the local report out of Git.
+Leave the local report out of Git. A local commit grants no permission to push.
 
 - For any open or further findings, {{ donna.lib.goto("consolidate") }}.
 - If the developer keeps unpublished corrections local, {{ donna.lib.goto("finish_local") }}.
@@ -801,11 +960,8 @@ on_failure = "return_problem(problem=stderr)"
 set -euo pipefail
 {{ clean_workspace() }}
 {{ check_branch() }}
-current=$(
-{{ fingerprint() }}
-)
-[[ "$current" == "$3" ]] || exit 11
 commit=$(git rev-parse HEAD)
+[[ "$commit" == "$3" ]] || exit 11
 printf '%s' "$commit"
 [[ "$commit" != "$tip" ]] || exit 10
 [[ "$editable" == true ]] || exit 12
