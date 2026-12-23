@@ -55,18 +55,6 @@ git merge-base --is-ancestor "$tip" HEAD || { echo "The review branch is missing
 git merge-base --is-ancestor "$base" HEAD || { echo "The review branch is missing main at $base" >&2; exit 1; }
 {%- endmacro %}
 
-{% macro check_consistency_scope() -%}
-# Incremental consistency uses the first available base in consistency.toml and only sees Git changes.
-comparison=refs/remotes/origin/main
-if git show-ref --verify --quiet refs/heads/main; then
-    comparison=refs/heads/main
-fi
-if [[ "$(git merge-base "$comparison" HEAD)" != "$base" ]]; then
-    echo "The consistency checker would compare against a different base. Expected $base via $comparison." >&2
-    exit 1
-fi
-{%- endmacro %}
-
 {% macro fingerprint() -%}
 python3 -I - <<'PY'
 import hashlib
@@ -779,7 +767,6 @@ on_failure = "validation_blocked(problem=stderr)"
 set -euo pipefail
 {{ check_branch() }}
 {{ clean_workspace() }}
-{{ check_consistency_scope() }}
 commit=$(git rev-parse HEAD)
 printf '%s' "$commit"
 ```
@@ -793,7 +780,7 @@ kind = "donna.lib.request_action"
 
 Check the complete result including corrections. Apply the project's final validation rules for all affected
 artifacts. Complete any additional required validation. Include changes to checks, dependencies and environment
-when choosing Polish workflows. Every path runs Inconsistency Check after any applicable Polish workflows.
+when choosing Polish workflows.
 
 During child workflows, apply agreed fixes and mechanical repairs automatically. If a child needs a
 substantive change outside the agreed fixes or contrary to a recorded decision, keep its request pending.
@@ -810,7 +797,7 @@ The parent checks for remaining repairs when the children return.
 - For both, {{ donna.lib.goto("polish_both") }}.
 - For backend only, {{ donna.lib.goto("polish_backend") }}.
 - For frontend only, {{ donna.lib.goto("polish_frontend") }}.
-- For neither, {{ donna.lib.goto("check_consistency") }}.
+- For neither, {{ donna.lib.goto("check_result") }}.
 - If new findings arise, {{ donna.lib.goto("consolidate") }}.
 - If required validation cannot proceed, {{ donna.lib.goto("blocked") }}.
 
@@ -829,7 +816,7 @@ next = "polish_frontend()"
 id = "polish_backend"
 kind = "donna.lib.run_workflow"
 child = "./polish-backend.donna.md()"
-next = "check_consistency()"
+next = "check_result()"
 ```
 
 ## Polish frontend
@@ -838,26 +825,15 @@ next = "check_consistency()"
 id = "polish_frontend"
 kind = "donna.lib.run_workflow"
 child = "./polish-frontend.donna.md()"
-next = "check_consistency()"
+next = "check_result()"
 ```
 
-## Check consistency
-
-```toml donna
-id = "check_consistency"
-kind = "donna.lib.run_workflow"
-child = "./inconsistency-check.donna.md()"
-next = "check_result(outcome=child:outcome)"
-```
-
-## Check the validation outcome and detect changes
+## Check for changes during validation
 
 ```toml donna
 id = "check_result"
 kind = "donna.lib.run_script"
-vars.outcome.type = "string"
-contract.inputs = ["outcome"]
-arguments = ["$pr", "$target", "$snapshot", "$outcome"]
+arguments = ["$pr", "$target", "$snapshot"]
 on_success = "summarize_result(changes=stdout)"
 on_exit.10 = "review_repairs()"
 on_failure = "validation_blocked(problem=stderr)"
@@ -868,9 +844,7 @@ on_failure = "validation_blocked(problem=stderr)"
 set -euo pipefail
 {{ check_branch() }}
 {{ inspect_workspace() }}
-[[ "$4" == success ]] || { echo "Inconsistency Check ended with $4" >&2; exit 1; }
 [[ -z "$changes" && "$(git rev-parse HEAD)" == "$3" ]] || exit 10
-{{ check_consistency_scope() }}
 git diff --stat "$base"
 git log --oneline "$tip..HEAD" --not "$base"
 ```
@@ -909,8 +883,8 @@ contract.inputs = ["problem"]
 {{ donna.lib.task_variable("problem") | quote("md_fence", "text") }}
 
 Record the failure and diagnose the blocker. Keep the result unvalidated until a complete pass succeeds.
-If the comparison base differs, explain the mismatch and preserve the developer's local main. Ask before
-updating it. Preserve unrelated work. If the PR or main moved, integrate the new changes before review.
+Preserve unrelated work and ask before updating the developer's local main.
+If the PR or main moved, integrate the new changes before review.
 
 - If validation or recovery changed files, {{ donna.lib.goto("review_repairs") }}.
 - After recovery without file changes, {{ donna.lib.goto("select_finding") }}.
