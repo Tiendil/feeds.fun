@@ -10,6 +10,13 @@ When you run Donna workflows: Donna controls workflow state and execution flow, 
 For an action request, choose one command from the completion block. Keep its request id and destination unchanged.
 For both startup and completion, replace typed placeholders with values. Omit unused optional arguments and remove square brackets around the ones you supply.
 
+Whenever you need input from the developer for a workflow, you MUST follow these rules.
+
+- Finish all relevant investigation and checks before asking. Wait for any relevant delegated work to finish and assess its results.
+- Provide the context the developer needs to respond and ask your question in one formatted chat response that ends your turn.
+- Do not use asynchronous tools to ask the developer for input.
+- Leave any current action request pending and stop work until the developer replies.
+
 Run `donna -p llm skill usage` when:
 
 - You list, describe or run workflows for the first time in a session.

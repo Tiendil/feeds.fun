@@ -550,11 +550,24 @@ contract.inputs = ["finding"]
 
 {{ donna.lib.task_variable("finding") | quote("md_fence", "text") }}
 
-Present this finding, its evidence, impact and recommended correction. Ask the developer for their decision.
-Keep this request pending while answering questions or investigating further. A question grants no approval.
-Update the evidence when necessary. Discuss one item at a time unless the developer explicitly groups IDs.
-Record the exact decision, affected IDs, rationale and any alternative fix in the report. Leave fixes open
-through verification. Apply a grouped decision only to the named items.
+Discuss one finding at a time unless the developer explicitly groups IDs.
+Finish investigating the finding and update the report before presenting it to the developer.
+
+Include all of the following in one message.
+
+- The finding ID, severity and affected files and lines.
+- The problem, its cause and how the behavior compares with `main`.
+- How to reproduce the problem, what you verified and any gaps in the evidence.
+- The practical consequences and any remaining uncertainty.
+- The available options, their trade-offs, your recommendation and the reasons for it.
+
+End the message by asking the developer for their decision.
+
+If the developer asks a question, investigate as needed to answer it and update the report if the evidence changes.
+Answer the question and keep this request pending. A question grants no approval.
+
+Once the developer decides, record the exact decision, affected IDs, rationale and any alternative fix in the report.
+Leave fixes open through verification. Apply a grouped decision only to the named items.
 
 - For an approved correction, {{ donna.lib.goto("apply_correction") }}.
 - For an accepted risk or a dismissed finding, {{ donna.lib.goto("record_decision") }}.
@@ -632,8 +645,10 @@ when choosing Polish workflows. Every path runs Inconsistency Check after any ap
 
 During child workflows, apply agreed fixes and mechanical repairs automatically. If a child requests a
 substantive change outside the agreed fixes or contrary to a recorded decision, keep its request pending.
-Record and discuss that finding with the developer before editing. Record the decision and verification
-under its ID. An accepted risk cannot turn a failed required check into a pass.
+Record the finding and obtain the developer's decision before editing.
+Present the finding and answer follow-up questions as described in
+[Discuss one finding with the developer](#discuss-one-finding-with-the-developer).
+Record the decision and verification under its ID. An accepted risk cannot turn a failed required check into a pass.
 
 - For both, {{ donna.lib.goto("polish_both") }}.
 - For backend only, {{ donna.lib.goto("polish_backend") }}.
