@@ -151,11 +151,13 @@ git fetch --no-tags origin "refs/pull/$1/head"
 # Donna reloads the workflow and forwards journal events from this checkout.
 paths=(donna.toml workflows .harness .vendor .miserc.toml .mise mise.toml mise.local.toml
        .agents .codex AGENTS.md .session .taskrc bin .gitattributes depmesh.toml)
+printf 'PR changes since the merge base\n'
 git diff --name-status "$base...$tip" -- "${paths[@]}"
-git diff --name-status HEAD "$base" -- donna.toml workflows
+printf '\nChanges from local HEAD to fetched main\n'
+git diff --name-status HEAD "$base" -- "${paths[@]}"
 if git show-ref --verify --quiet "refs/heads/review-pr-$1" ||
    ! git diff --quiet "$base...$tip" -- "${paths[@]}" ||
-   ! git diff --quiet HEAD "$base" -- donna.toml workflows; then
+   ! git diff --quiet HEAD "$base" -- "${paths[@]}"; then
     exit 10
 fi
 ```
@@ -369,7 +371,7 @@ Create or update the local report with these exact level-two headings in order.
 - `## Findings` — write `None` until the first finding.
 - `## Developer decisions` — record decisions and rationale by finding ID.
 - `## Validation` — checks, changes and results.
-- `## Conclusion` — remaining risks, recommendation and publication outcome.
+- `## Conclusion` — remaining risks, publication outcome and merge recommendation once verified on GitHub.
 
 When resuming, preserve IDs and decisions. Reassess findings against new changes and invalidate stale validation
 and publication approval. Keep the report out of commits, pushes and GitHub comments.
@@ -738,7 +740,7 @@ named files. Preserve unrelated work. If the PR or main moved, integrate the new
 - To refresh the branches, {{ donna.lib.goto("check_workspace") }}.
 - If blocked, {{ donna.lib.goto("blocked") }}.
 
-## Present the review result
+## Present the local review result
 
 ```toml donna
 id = "summarize_result"
@@ -753,17 +755,17 @@ Original repository, branch, tip, main and maintainer edit flag
 
 {{ donna.lib.task_variable("target") | quote("md_fence", "text") }}
 
-Check the report for any open or newly discovered findings before recommending a merge.
-Complete the report and present the contributor's changes separately from the merge and review corrections.
-Include decisions, checks, remaining risks, merge recommendation and report path. If corrections remain
-uncommitted, offer local completion or let the developer review and commit them. Stage and commit review
-corrections yourself only on explicit instruction. Leave the local report out of Git.
+Check the report for open or newly discovered findings. Present the contributor's changes separately from
+the merge and review corrections. Include decisions, checks, remaining risks and the report path.
+Defer the merge recommendation until GitHub confirms the reviewed commit and reports mergeability and CI status.
+If corrections remain uncommitted, offer local completion or let the developer review and commit them.
+Stage and commit review corrections yourself only on explicit instruction. Leave the local report out of Git.
 
-- For a committed result, {{ donna.lib.goto("prepare_push") }}.
-- To keep the result local, {{ donna.lib.goto("finish_local") }}.
 - For any open or further findings, {{ donna.lib.goto("consolidate") }}.
+- If the developer keeps unpublished corrections local, {{ donna.lib.goto("finish_local") }}.
+- For all other committed results, including an unchanged PR, {{ donna.lib.goto("prepare_push") }}.
 
-## Identify the exact commit for approval
+## Identify the reviewed commit and check whether it needs a push
 
 ```toml donna
 id = "prepare_push"
@@ -771,8 +773,9 @@ kind = "donna.lib.run_script"
 arguments = ["$pr", "$target", "$snapshot"]
 capture.candidate = "stdout"
 on_success = "approve_push()"
-on_exit.10 = "finish_local()"
+on_exit.10 = "verify_pr()"
 on_exit.11 = "review_repairs()"
+on_exit.12 = "finish_local()"
 on_failure = "return_problem(problem=stderr)"
 ```
 
@@ -786,8 +789,9 @@ current=$(
 )
 [[ "$current" == "$3" ]] || exit 11
 commit=$(git rev-parse HEAD)
-[[ "$commit" != "$tip" && "$editable" == true ]] || exit 10
 printf '%s' "$commit"
+[[ "$commit" != "$tip" ]] || exit 10
+[[ "$editable" == true ]] || exit 12
 ```
 
 ## Request explicit permission to push
@@ -815,7 +819,7 @@ workflow grant no permission to push. Merging on GitHub is outside this workflow
 id = "push_approved"
 kind = "donna.lib.run_script"
 arguments = ["$pr", "$target", "$candidate"]
-on_success = "verify_publication()"
+on_success = "verify_pr()"
 on_exit.10 = "branch_changed()"
 on_failure = "return_problem(problem=stderr)"
 ```
@@ -854,24 +858,27 @@ reached the remote branch. Discard the old approval. Preserve existing fixes whe
 - If the developer wants to stop before publication, {{ donna.lib.goto("finish_local") }}.
 - If an earlier push cannot be verified, {{ donna.lib.goto("blocked") }}.
 
-## Verify the original PR and collect mergeability and CI status
+## Verify the reviewed commit on GitHub and collect mergeability and CI status
 
 ```toml donna
-id = "verify_publication"
+id = "verify_pr"
 kind = "donna.lib.run_script"
 arguments = ["$pr", "$candidate"]
-on_success = "finish_published(status=stdout)"
+on_success = "finish_verified(status=stdout)"
 on_failure = "return_problem(problem=stderr)"
 ```
 
 ```bash donna script
 #!/usr/bin/env bash
 set -euo pipefail
-gh pr view "$1" --repo Tiendil/feeds.fun --json url,headRefOid,mergeable,mergeStateStatus,statusCheckRollup |
-    jq -e --arg commit "$2" 'if .headRefOid == $commit then . else error("Unexpected PR head after push") end'
+gh pr view "$1" --repo Tiendil/feeds.fun \
+    --json url,state,baseRefName,headRefOid,mergeable,mergeStateStatus,statusCheckRollup |
+    jq -e --arg commit "$2" '
+      if .state == "OPEN" and .baseRefName == "main" and .headRefOid == $commit then .
+      else error("Expected an open PR into main at \($commit), found \(.state) into \(.baseRefName) at \(.headRefOid)") end'
 ```
 
-## Reconcile a failed publication check or push
+## Reconcile a failed preparation, push or PR check
 
 ```toml donna
 id = "return_problem"
@@ -882,15 +889,14 @@ contract.inputs = ["problem"]
 
 {{ donna.lib.task_variable("problem") | quote("md_fence", "text") }}
 
-If preparation failed before approval, correct the local issue and repeat preparation.
-Otherwise determine whether a push occurred by comparing the live PR and contributor branch with the approved commit.
-Preserve all work. Never force a push. If verification alone failed, retry only verification.
-If the branch advanced again, check whether it contains the approved commit. Record the observed result.
-Report uncertainty when the remote result cannot be established.
+If preparation failed, correct the local issue and repeat preparation. If a push was attempted,
+compare the live PR and contributor branch with the approved commit. If the branch advanced again,
+check whether it contains the approved commit. Preserve all work. Never force a push.
+Record the observed result and report any uncertainty.
 
-- If the commit is already on the PR, {{ donna.lib.goto("verify_publication") }}.
-- If the branch changed, {{ donna.lib.goto("branch_changed") }}.
-- After resolving a local or access issue, {{ donna.lib.goto("prepare_push") }} for fresh approval.
+- If the PR or branch changed, {{ donna.lib.goto("branch_changed") }}.
+- If the reviewed commit is the PR head or only the status lookup failed, retry {{ donna.lib.goto("verify_pr") }}.
+- After resolving a preparation or push failure, {{ donna.lib.goto("prepare_push") }} for fresh approval.
 - If the developer keeps an unpublished result local, {{ donna.lib.goto("finish_local") }}.
 - If the outcome is uncertain or blocked, {{ donna.lib.goto("blocked") }}.
 
@@ -902,12 +908,12 @@ kind = "donna.lib.finish"
 ```
 
 Record local completion in `.session/review-pr-{{ donna.lib.task_variable("pr") }}.md`. Report the local branch,
-any uncommitted changes and why no push was made, including missing permissions or an already current PR.
+any unpublished changes and why no push was made. Withhold a merge recommendation for the unverified PR.
 
-## Finish after verifying publication
+## Report merge readiness for the verified PR
 
 ```toml donna
-id = "finish_published"
+id = "finish_verified"
 kind = "donna.lib.finish"
 vars.status.type = "string"
 contract.inputs = ["status"]
@@ -915,8 +921,10 @@ contract.inputs = ["status"]
 
 {{ donna.lib.task_variable("status") | quote("md_fence", "text") }}
 
-Record publication in `.session/review-pr-{{ donna.lib.task_variable("pr") }}.md`. Report the PR link,
-verified commit, mergeability and current CI status. Distinguish pending checks from successful ones.
+Record the outcome in `.session/review-pr-{{ donna.lib.task_variable("pr") }}.md`. State whether the PR already
+contained the reviewed commit or an approved push updated it. Report the PR link, verified commit,
+mergeability and current CI status. Distinguish failed, pending and unavailable checks from successful ones.
+Base the final merge recommendation on these results, local validation and remaining risks.
 Leave the GitHub merge to the developer.
 
 ## Stop with a blocker
