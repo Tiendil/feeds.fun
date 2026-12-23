@@ -18,9 +18,11 @@ Review the changes, discuss findings with the developer, apply agreed fixes and 
 Update the pull request only with the developer’s explicit approval.
 
 {% macro read_target() -%}
-gh api "repos/Tiendil/feeds.fun/pulls/$1" | jq -er '
+# GitHub's PR base.sha can lag behind the current tip of main.
+main_sha=$(gh api repos/Tiendil/feeds.fun/git/ref/heads/main | jq -er '.object.sha') || exit 1
+gh api "repos/Tiendil/feeds.fun/pulls/$1" | jq -er --arg main_sha "$main_sha" '
   if .state == "open" and .base.ref == "main" and .base.repo.full_name == "Tiendil/feeds.fun" and .head.repo then
-    [.head.repo.full_name, .head.ref, .head.sha, .base.sha,
+    [.head.repo.full_name, .head.ref, .head.sha, $main_sha,
      (.head.repo.full_name == .base.repo.full_name or .maintainer_can_modify)] | @tsv
   else error("Expected an open Feeds Fun PR into main with an existing source repository") end'
 {%- endmacro %}
