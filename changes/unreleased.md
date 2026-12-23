@@ -9,4 +9,4 @@
 - Switched agent configuration generation to local copies of shared instructions and worker roles. Replaced the separate catalog installation tasks with `mise run harness:install`.
 - Migrated Depmesh to bidirectional rules for specifications and tests.
 - [#551](https://github.com/Tiendil/feeds.fun/pull/551) — Fixed a server error during OPML import when an RSS outline lacked `xmlUrl`. Updated the importer to reject files with a blank `xmlUrl` on an RSS outline and to keep nested feeds when an untyped category has a blank `xmlUrl`.
-- OPML import now falls back to an outline's `text` attribute when its `title` is absent, so subscriptions exported by readers that omit `title` keep their names.
+- [#552](https://github.com/Tiendil/feeds.fun/pull/552) — OPML import now falls back to an outline's `text` attribute when its `title` is absent, so subscriptions exported by readers that omit `title` keep their names.
