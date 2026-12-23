@@ -138,6 +138,10 @@ You MUST ask an explicit question to the developer when:
 - You are choosing between multiple options with significant consequences and have no instructions on fully autonomous decision-making.
 - You encounter / discover a fact that critically changes the context/requirements/outcome of your current task.
 
+When choosing between approaches, you MUST evaluate their merits independently of whether a restricted operation requires permission.
+If your preferred approach requires a restricted operation that the developer has not authorized, you MUST ask for permission before choosing an alternative.
+You MUST NOT choose an inferior approach solely to avoid asking for permission.
+
 When you are asking the developer, you MUST provide:
 
 - A clear description of the operation you want to perform.
@@ -401,14 +405,23 @@ If a parent action request asks you to run a child workflow, complete the child 
 Do not run workflows on your own initiative.
 
 When you run Donna workflows: Donna controls workflow state and execution flow, you follow the instructions provided by Donna.
-In a `complete-action-request` command, replace `<action-request-id>` with the `action_request_id` from the same action request cell.
-Keep the other arguments unchanged.
+For an action request, choose one command from the completion block. Keep its request id and destination unchanged.
+For both startup and completion, replace typed placeholders with values. Omit unused optional arguments and remove square brackets around the ones you supply.
+
+Whenever you need input from the developer for a workflow, you MUST follow these rules.
+
+- Finish all relevant investigation and checks before asking. Wait for any relevant delegated work to finish and assess its results.
+- Provide the context the developer needs to respond and ask your question in one formatted chat response that ends your turn.
+- Do not use asynchronous tools to ask the developer for input.
+- Leave any current action request pending and stop work until the developer replies.
 
 Run `donna -p llm skill usage` when:
 
-- You run a workflow first time in the session.
+- You list, describe or run workflows for the first time in a session.
 - You need to create a new workflow or modify an existing workflow.
 - You need to perform an operation that is not covered by instructions.
+
+Before starting the selected workflow, use `donna -p llm describe WORKFLOW` to check its inputs, declared outputs and run command.
 
 Run `donna -p llm new-session` when the developer explicitly instructs you to start a new **Donna** session.
 
@@ -424,17 +437,29 @@ Validate project consistency for artifacts affected by the current work, fixing 
 checked artifact is consistent. Continue automatically while no action is required, and pause when an unresolved
 consistency issue or checker failure needs agent judgment.
 
+
 #### Backend Polish Workflow
 
 Run `donna -p llm run @/workflows/polish-backend.donna.md` to execute the workflow.
 
 Format backend code, run semantic and spelling checks, check the development CLI, and run backend tests.
 
+
 #### Frontend Polish Workflow
 
 Run `donna -p llm run @/workflows/polish-frontend.donna.md` to execute the workflow.
 
 Format frontend code, run type and spelling checks, and run frontend tests.
+
+
+#### Pull Request Review Workflow
+
+Run `donna -p llm run @/workflows/review-pr.donna.md` to execute the workflow.
+
+Use this workflow to assess whether an open pull request is ready to merge.
+Review the changes, discuss findings with the developer, apply agreed fixes and validate the result.
+Update the pull request only with the developer’s explicit approval.
+
 
 
 ### `depmesh`
@@ -830,6 +855,13 @@ Callers MUST NOT rely on behavior outside the interface’s contract, including 
 
 A module MAY expose a public interface before it has production callers if a current requirement calls for the capability and direct tests verify the interface’s documented contract.
 
+### Default values
+
+Function parameters, method parameters and data fields SHOULD require explicit values.
+A default SHOULD be provided only when omission has a defined meaning in the interface's contract.
+Defaults SHOULD NOT be introduced solely to simplify construction, shorten calls or reduce changes to existing callers.
+When several layers pass the same value, the default SHOULD be defined only at the boundary that owns its meaning.
+
 ### Visibility
 
 A code element's visibility MUST follow its intended interface contract.
@@ -888,6 +920,8 @@ Functions and methods that receive the constructed typed value MUST assume those
 
 Validation functions and methods MUST only verify invariants.
 They MUST return no data on success, apart from any validation status required by their contract, and MUST signal failure through the error mechanism defined by their contract.
+
+Validation SHOULD stop at the first failure unless the operation's contract requires further checks.
 
 Each validation function, method, or hook SHOULD enforce one cohesive invariant or one closely related family of constraints.
 Independent concerns SHOULD use separate validators.
