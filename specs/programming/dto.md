@@ -31,6 +31,8 @@ External-boundary transfer DTOs MUST belong to the module that owns the external
 
 **Example:** Provider-specific request and response DTOs belong to the module that owns the provider boundary.
 
+When a DTO refers to an object it does not own, the DTO SHOULD store the object's ID if the object has one.
+
 Domain DTOs MUST model domain concepts independently from the concrete interface that creates or renders them.
 Domain DTOs MUST NOT depend on any of the following.
 

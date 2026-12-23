@@ -2,7 +2,13 @@
 
 ```toml donna
 kind = "donna.lib.workflow"
-start_operation_id = "run_consistency_cycle"
+start = "run_consistency_cycle()"
+vars.consistency_check_stdout.type = "string"
+vars.consistency_check_stderr.type = "string"
+vars.outcome.type = "string"
+vars.outcome.default = "blocked"
+vars.outcome.description = "Returns success when all checks pass and blocked when the checker cannot finish."
+contract.outputs = ["outcome"]
 ```
 
 Validate project consistency for artifacts affected by the current work, fixing discovered inconsistencies until every
@@ -15,15 +21,15 @@ consistency issue or checker failure needs agent judgment.
 id = "run_consistency_cycle"
 kind = "donna.lib.run_script"
 fsm_mode = "start"
-save_stdout_to = "consistency_check_stdout"
-save_stderr_to = "consistency_check_stderr"
-goto_on_success = "finish_success"
-goto_on_failure = "handle_checker_failure"
+vars.success.type = "string"
+vars.success.default = "success"
+capture.consistency_check_stdout = "stdout"
+capture.consistency_check_stderr = "stderr"
+on_success = "finish_success(outcome=success)"
+on_failure = "handle_checker_failure()"
+on_exit.10 = "fix_first_inconsistency()"
+on_exit.20 = "run_consistency_cycle()"
 timeout = 3600
-
-[goto_on_code]
-"10" = "fix_first_inconsistency"
-"20" = "run_consistency_cycle"
 ```
 
 ```bash donna script
@@ -45,15 +51,11 @@ instruction to apply a particular refactoring.
 
 Stdout:
 
-~~~text
-{{ donna.lib.task_variable("consistency_check_stdout") }}
-~~~
+{{ donna.lib.task_variable("consistency_check_stdout") | quote("md_fence", "text") }}
 
 Stderr:
 
-~~~text
-{{ donna.lib.task_variable("consistency_check_stderr") }}
-~~~
+{{ donna.lib.task_variable("consistency_check_stderr") | quote("md_fence", "text") }}
 
 1. Read the checker output, inspect the referenced artifacts, and review the relevant current diff.
 2. Verify that the stated contradiction is real and actionable in the current scope. Consider the full design,
@@ -68,7 +70,7 @@ Stderr:
    mark the exact reported check as consistent using the documented `mark-consistent` command and the identifiers
    printed in stdout.
 7. Verify source changes with the existing Docker-backed mise tasks or the applicable Polish workflows listed in `AGENTS.md`.
-8. After resolving or dismissing the report, `{{ donna.lib.goto("run_consistency_cycle") }}`.
+8. After resolving or dismissing the report, choose the completion command for `{{ donna.lib.goto("run_consistency_cycle") }}` to rerun the checker.
 
 ## Handle Checker Failure
 
@@ -82,37 +84,32 @@ source is inconsistent.
 
 Stdout:
 
-~~~text
-{{ donna.lib.task_variable("consistency_check_stdout") }}
-~~~
+{{ donna.lib.task_variable("consistency_check_stdout") | quote("md_fence", "text") }}
 
 Stderr:
 
-~~~text
-{{ donna.lib.task_variable("consistency_check_stderr") }}
-~~~
+{{ donna.lib.task_variable("consistency_check_stderr") | quote("md_fence", "text") }}
 
 1. Read stdout and stderr and identify the direct cause.
 2. Repair only the evidenced tooling, configuration, runtime-state, or environment problem. Do not change unrelated
    project source merely to make the checker proceed.
 3. If the failure cannot be repaired within the project constraints, document the blocker.
-4. If repaired, `{{ donna.lib.goto("run_consistency_cycle") }}`.
-5. If blocked, `{{ donna.lib.goto("finish_blocked") }}`.
+4. If you repaired the problem, choose the completion command for `{{ donna.lib.goto("run_consistency_cycle") }}`.
+5. If the checker remains blocked, choose the completion command for `{{ donna.lib.goto("finish_blocked") }}`.
 
 ## Finish Success
 
 ```toml donna
 id = "finish_success"
 kind = "donna.lib.finish"
+contract.inputs = ["outcome"]
 ```
 
 The consistency checker completed without unresolved issues in the current work.
 
 Checker summary:
 
-~~~text
-{{ donna.lib.task_variable("consistency_check_stdout") }}
-~~~
+{{ donna.lib.task_variable("consistency_check_stdout") | quote("md_fence", "text") }}
 
 Report the files changed, verification performed, and any remaining risks.
 

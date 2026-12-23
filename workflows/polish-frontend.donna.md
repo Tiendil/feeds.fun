@@ -2,18 +2,17 @@
 
 ```toml donna
 kind = "donna.lib.workflow"
-start_operation_id = "intro"
+start = "run_frontend_format()"
+hints = ["repair_guidelines"]
 ```
 
 Format frontend code, run type and spelling checks, and run frontend tests.
 
-## Introduction
+## Repair guidelines
 
 ```toml donna
-id = "intro"
-kind = "donna.lib.output"
-fsm_mode = "start"
-next_operation_id = "run_frontend_format"
+id = "repair_guidelines"
+kind = "donna.lib.hint"
 ```
 
 {{ donna.lib.include("@/.harness/workflows/polish/conventions.md") }}
@@ -23,9 +22,8 @@ next_operation_id = "run_frontend_format"
 ```toml donna
 id = "run_frontend_format"
 kind = "donna.lib.run_script"
-save_stdout_to = "frontend_format_output"
-goto_on_success = "run_frontend_semantics"
-goto_on_failure = "fix_frontend_format"
+on_success = "run_frontend_semantics()"
+on_failure = "fix_frontend_format(frontend_format_output=stdout)"
 ```
 
 ```bash donna script
@@ -41,6 +39,8 @@ mise run format:frontend:prettier 2>&1
 ```toml donna
 id = "fix_frontend_format"
 kind = "donna.lib.request_action"
+vars.frontend_format_output.type = "string"
+contract.inputs = ["frontend_format_output"]
 ```
 
 ```
@@ -54,9 +54,8 @@ kind = "donna.lib.request_action"
 ```toml donna
 id = "run_frontend_semantics"
 kind = "donna.lib.run_script"
-save_stdout_to = "frontend_semantics_output"
-goto_on_success = "run_frontend_spellcheck"
-goto_on_failure = "fix_frontend_semantics"
+on_success = "run_frontend_spellcheck()"
+on_failure = "fix_frontend_semantics(frontend_semantics_output=stdout)"
 ```
 
 ```bash donna script
@@ -72,6 +71,8 @@ mise run check:frontend:vue-tsc 2>&1
 ```toml donna
 id = "fix_frontend_semantics"
 kind = "donna.lib.request_action"
+vars.frontend_semantics_output.type = "string"
+contract.inputs = ["frontend_semantics_output"]
 ```
 
 ```
@@ -85,9 +86,8 @@ kind = "donna.lib.request_action"
 ```toml donna
 id = "run_frontend_spellcheck"
 kind = "donna.lib.run_script"
-save_stdout_to = "frontend_spellcheck_output"
-goto_on_success = "run_frontend_tests"
-goto_on_failure = "fix_frontend_spellcheck"
+on_success = "run_frontend_tests()"
+on_failure = "fix_frontend_spellcheck(frontend_spellcheck_output=stdout)"
 ```
 
 ```bash donna script
@@ -103,6 +103,8 @@ mise run check:frontend:spelling 2>&1
 ```toml donna
 id = "fix_frontend_spellcheck"
 kind = "donna.lib.request_action"
+vars.frontend_spellcheck_output.type = "string"
+contract.inputs = ["frontend_spellcheck_output"]
 ```
 
 ```
@@ -118,9 +120,8 @@ kind = "donna.lib.request_action"
 ```toml donna
 id = "run_frontend_tests"
 kind = "donna.lib.run_script"
-save_stdout_to = "frontend_tests_output"
-goto_on_success = "finish"
-goto_on_failure = "fix_frontend_tests"
+on_success = "finish()"
+on_failure = "fix_frontend_tests(frontend_tests_output=stdout)"
 ```
 
 ```bash donna script
@@ -136,6 +137,8 @@ mise run frontend:test -- --bail=1 2>&1
 ```toml donna
 id = "fix_frontend_tests"
 kind = "donna.lib.request_action"
+vars.frontend_tests_output.type = "string"
+contract.inputs = ["frontend_tests_output"]
 ```
 
 ```
