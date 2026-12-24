@@ -451,6 +451,12 @@ def url_to_similarity_uid(url: AbsoluteUrl) -> UrlSimilarityUid:
     return UrlSimilarityUid(str(url_object).removeprefix("//"))
 
 
+# IMPORTANT: Bump the corresponding version when a change to these functions, the URL parser or a
+# dependency can change stored UIDs. The feed migration checks both versions on every fresh install.
+url_to_uid._version: int = 1  # type: ignore[misc, attr-defined]
+url_to_similarity_uid._version: int = 1  # type: ignore[misc, attr-defined]
+
+
 # ATTENTION: see note at the top of the file
 def url_to_source_uid(url: AbsoluteUrl) -> SourceUid:
     # Because some portals (Reddit, ArXiv) provide customizable feed URLs,
