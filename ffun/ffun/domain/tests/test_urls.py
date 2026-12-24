@@ -197,8 +197,10 @@ class TestUrlToUid:
             ("//example.com/привет", "example.com/%D0%BF%D1%80%D0%B8%D0%B2%D0%B5%D1%82"),
             # unicode complex symbols
             ("//example.com/%E2%98%83", "example.com/%E2%98%83"),
-            # unicode NFD to NFC
-            ("//example.com/й", "example.com/%D0%B9"),
+            # Keep decomposed Unicode in the path, query name and query value.
+            ("//example.com/и\u0306", "example.com/%D0%B8%CC%86"),
+            ("//example.com/E\u0301?E\u0301=e\u0301", "example.com/E%CC%81?E%CC%81=e%CC%81"),
+            ("//example.com/E%CC%81?E%CC%81=e%CC%81", "example.com/E%CC%81?E%CC%81=e%CC%81"),
             # remove schema
             ("http://example.com", "example.com"),
             ("https://example.com", "example.com"),
@@ -257,6 +259,7 @@ class TestUrlToSimilarityUid:
             ("//example.com/feed?Tag=Z&b=2&tag=A&Tag=A", "example.com/feed?b=2&tag=a&tag=a&tag=z"),
             ("//example.com/feed?tag=one&tag&tag=", "example.com/feed?tag&tag=&tag=one"),
             ("//example.com/feed?tag=&tag&tag=one", "example.com/feed?tag&tag=&tag=one"),
+            ("//example.com/E%CC%81?E%CC%81=E%CC%81", "example.com/%C3%A9?%C3%A9=%C3%A9"),
         ],
     )
     def test_normalizes_candidates(self, raw_url: str, expected_uid: UrlSimilarityUid) -> None:
@@ -265,8 +268,9 @@ class TestUrlToSimilarityUid:
     @pytest.mark.parametrize(
         ("first", "second"),
         [
-            ("//example.com/%C3%89", "//example.com/e%CC%81"),
-            ("//example.com/feed?Tag=%C3%89", "//example.com/feed?tag=e%CC%81"),
+            ("//example.com/%C3%89", "//example.com/E%CC%81"),
+            ("//example.com/feed?%C3%89=1", "//example.com/feed?E%CC%81=1"),
+            ("//example.com/feed?Tag=%C3%89", "//example.com/feed?Tag=E%CC%81"),
             ("//example.com/news%20feed", "//example.com/news+feed"),
             ("https://example.com:8080/News//Feed/", "https://example.com/news/feed"),
         ],
@@ -284,6 +288,8 @@ class TestUrlToSimilarityUid:
             ("//example.com/news", "//other.example.com/news"),
             ("//User:Pass@example.com/feed", "//user:Pass@example.com/feed"),
             ("//User:Pass@example.com/feed", "//User:pass@example.com/feed"),
+            ("//%C3%89:Pass@example.com/feed", "//E%CC%81:Pass@example.com/feed"),
+            ("//User:%C3%89@example.com/feed", "//User:E%CC%81@example.com/feed"),
             ("//example.com/news", "//example.com/sports"),
             ("//example.com/news%2Ffeed", "//example.com/news/feed"),
             ("//example.com/feed?a=x%26b%3Dy", "//example.com/feed?a=x&b=y"),
@@ -297,6 +303,7 @@ class TestUrlToSimilarityUid:
         first_url = urls.str_to_absolute_url(first)
         second_url = urls.str_to_absolute_url(second)
 
+        assert urls.url_to_uid(first_url) != urls.url_to_uid(second_url)
         assert urls.url_to_similarity_uid(first_url) != urls.url_to_similarity_uid(second_url)
 
     def test_unsupported_representation(self) -> None:
@@ -746,12 +753,17 @@ class TestFilterOutDuplicatedUrls:
     def test_no_urls(self) -> None:
         assert urls.filter_out_duplicated_urls([]) == []
 
-    def test_keeps_a_literal_path_plus_distinct_from_a_space(self) -> None:
+    def test_keeps_distinct_unicode_sequences_and_literal_pluses(self) -> None:
         readable = urls.str_to_absolute_url("https://example.com/café noir")
-        escaped = urls.str_to_absolute_url("https://example.com/cafe%CC%81%20noir")
+        escaped = urls.str_to_absolute_url("https://example.com/%63%61%66%C3%A9%20noir")
+        decomposed = urls.str_to_absolute_url("https://example.com/cafe%CC%81%20noir")
         literal_plus = urls.str_to_absolute_url("https://example.com/café+noir")
 
-        assert urls.filter_out_duplicated_urls([readable, escaped, literal_plus]) == [readable, literal_plus]
+        assert urls.filter_out_duplicated_urls([readable, escaped, decomposed, literal_plus]) == [
+            readable,
+            decomposed,
+            literal_plus,
+        ]
 
     def test_keeps_urls_with_distinct_trailing_slashes(self) -> None:
         news = urls.str_to_absolute_url("https://example.com/news")

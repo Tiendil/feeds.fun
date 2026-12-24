@@ -345,9 +345,6 @@ def url_to_uid(url: AbsoluteUrl) -> UrlUid:
 
     assert url_object is not None, "url_to_uid should be called only with linted urls, but got unparsable url"
 
-    def normalize_component(value: str) -> str:
-        return unicodedata.normalize("NFC", value)
-
     url_object.scheme = None
     url_object.fragment = None
 
@@ -357,13 +354,12 @@ def url_to_uid(url: AbsoluteUrl) -> UrlUid:
     # In the future we can normalize more aggressively in individual integrations
     # when the platform guarantees equivalence.
     if url_object.host is not None:
-        url_object.host = normalize_component(url_object.host.lower())
+        url_object.host = unicodedata.normalize("NFC", url_object.host.lower())
 
-    # Keep userinfo in the UID because private feeds can share a host and path.
-    if url_object.username is not None:
-        url_object.username = normalize_component(url_object.username)
-    if url_object.password is not None:
-        url_object.password = normalize_component(url_object.password)
+    # Preserve the Unicode sequences in the path, query and credentials (RFC 3987, section 5.3.2.2).
+    # For example, /%C3%89conomie and /E%CC%81conomie both read as /Économie, but the loader sends
+    # different bytes and the server can return different feeds.
+    # Keep credentials in the UID because private feeds can share a host and path.
 
     # Sites sometimes use consecutive slashes deliberately in a feed's path or query.
     # For example, The New York Times embeds the URL of its Fashion section in the feed path.
@@ -374,8 +370,6 @@ def url_to_uid(url: AbsoluteUrl) -> UrlUid:
     # At the root, HTTP treats an empty path and "/" as equivalent for GET requests (RFC 9110, section 4.2.3).
     if url_object.path == "/":
         url_object.remove(path=True)
-    else:
-        url_object.path.segments = [normalize_component(segment) for segment in url_object.path.segments]
 
     # We preserve query parameter order in the feed UID.
     # For example, if a site filters posts by the first value of "tag",
@@ -384,13 +378,7 @@ def url_to_uid(url: AbsoluteUrl) -> UrlUid:
     #
     # If a site guarantees that parameter order never changes the feed, we can sort the parameters
     # in that site's integration to avoid duplicate feeds.
-    raw_params = cast(list[tuple[str, str | None]], url_object.query.params.allitems())  # type: ignore
-    params = [
-        (normalize_component(key), normalize_component(value) if value is not None else None)
-        for key, value in raw_params
-    ]
-    url_object.query.params = omdict(params)
-
+    #
     # Keep furl's escaping so data inside a path segment or query value stays distinct from separators.
     # Decoding the whole URL would give ?tag=R%26D (one parameter) and ?tag=R&D (two parameters) the same UID.
     resulted_url = str(url_object)
@@ -422,12 +410,9 @@ def url_to_similarity_uid(url: AbsoluteUrl) -> UrlSimilarityUid:
     if url_object.host is not None:
         url_object.host = normalize_component(url_object.host)
 
-    # Private feeds can differ only in the case of their credentials.
-    if url_object.username is not None:
-        url_object.username = unicodedata.normalize("NFC", url_object.username)
-    if url_object.password is not None:
-        url_object.password = unicodedata.normalize("NFC", url_object.password)
-
+    # Keep credentials unchanged. Even a difference in case or Unicode representation
+    # can identify a different private feed.
+    #
     # Group paths that differ only by extra slashes or by a space written as "+".
     segments = [normalize_component(segment).replace(" ", "+") for segment in url_object.path.segments if segment]
     if segments:
