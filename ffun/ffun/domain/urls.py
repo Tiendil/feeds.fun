@@ -116,7 +116,26 @@ def check_furl_error() -> Iterator[None]:  # noqa: CCR001
 def construct_f_url(url: UnknownUrl | AbsoluteUrl | str) -> FUrl | None:
     try:
         with check_furl_error():
-            return furl(url)  # type: ignore
+            f_url = cast(FUrl, furl(url))
+
+            # We treat HTTP and HTTPS as two ways to load the same feed.
+            # We assume port 80 serves HTTP and port 443 serves HTTPS.
+            # We drop either port from the URL and the UID even when it conflicts with the scheme.
+            # For example, given http://example.com:443/feed, the loader tries HTTPS on 443
+            # and falls back to HTTP on 80.
+            #
+            # A fail to follow this port convention is the problem of the source of the feed, not of FeedFun.
+            #
+            # A custom port can point to a different feed, so we keep it in the UID
+            # and use it for both protocols.
+            if schema_supported(f_url.scheme) and f_url.port in (80, 443):
+                # With a scheme set, furl would pin its default port when we clear the port.
+                scheme = f_url.scheme
+                f_url.scheme = None
+                f_url.port = None
+                f_url.scheme = scheme
+
+            return f_url
     except errors.ExpectedFUrlError:
         return None
 
@@ -180,9 +199,6 @@ def normalize_classic_unknown_url(url: UnknownUrl) -> AbsoluteUrl | None:  # noq
 
     if url.startswith("./") or url.startswith("../"):
         return None
-
-    # TODO: Somewhere here we may want to remove standard ports (80, 443).
-    #       In any case, loader ignores them and iterates over protocols starting from https
 
     if match := RE_SCHEMA.match(url):
         if not schema_supported(match.group(1)):
@@ -334,7 +350,6 @@ def url_to_uid(url: AbsoluteUrl) -> UrlUid:
         return unicodedata.normalize("NFC", value)
 
     url_object.scheme = None
-    url_object.port = None
     url_object.fragment = None
 
     # RFC 9110 section 4.2.3 treats only the scheme and host as case-insensitive.

@@ -185,11 +185,6 @@ class TestUrlToUid:
             ("https://example.com", "example.com"),
             ("ftp://example.com", "example.com"),
             ("//example.com", "example.com"),
-            # remove ports
-            ("//example.com:666", "example.com"),
-            ("//example.com:666/path", "example.com/path"),
-            ("//example.com:80", "example.com"),
-            ("//example.com:443/path", "example.com/path"),
             # remove fragment
             ("//example.com#fragment", "example.com"),
             ("//example.com/path#fragment", "example.com/path"),
@@ -199,7 +194,28 @@ class TestUrlToUid:
     )
     def test(self, url: AbsoluteUrl, uid: UrlUid) -> None:
         assert urls.url_to_uid(url) == uid
-    
+
+    @pytest.mark.parametrize(
+        "url, uid",
+        [
+            ("http://example.com/feed", "example.com/feed"),
+            ("https://example.com/feed", "example.com/feed"),
+            ("//example.com/feed", "example.com/feed"),
+            ("http://example.com:80/feed", "example.com/feed"),
+            ("https://example.com:443/feed", "example.com/feed"),
+            ("http://example.com:443/feed", "example.com/feed"),
+            ("//example.com:443/feed", "example.com/feed"),
+            ("https://example.com:80/feed", "example.com/feed"),
+            ("//example.com:80/feed", "example.com/feed"),
+            ("http://example.com:8000/feed", "example.com:8000/feed"),
+            ("https://example.com:8000/feed", "example.com:8000/feed"),
+            ("//example.com:8001/feed", "example.com:8001/feed"),
+            ("//example.com:8000", "example.com:8000"),
+        ],
+    )
+    def test_port_normalization(self, url: AbsoluteUrl, uid: UrlUid) -> None:
+        assert urls.url_to_uid(url) == uid
+
     def test_distinguishes_hosts_with_encoded_delimiters_in_user_info(self) -> None:
         feed_url = urls.str_to_resource_url("http://realnews:8000/feed.xml")
         other_url = urls.str_to_resource_url("http://realnews:8000%2Ffeed.xml%23@evil:8000/hijack.xml")
@@ -337,6 +353,18 @@ class TestConstructFUrl:
         assert f_url is not None
         assert str(f_url) == url
 
+    @pytest.mark.parametrize(
+        ("url", "expected_url"),
+        [
+            ("http://example.com:443", "http://example.com"),
+            ("https://example.com:80", "https://example.com"),
+            ("//example.com:80", "//example.com"),
+            ("ftp://example.com:80", "ftp://example.com:80"),
+        ],
+    )
+    def test_port_normalization(self, url: str, expected_url: str) -> None:
+        assert str(urls.construct_f_url(url)) == expected_url
+
 
 class TestSchemaSupported:
 
@@ -385,6 +413,13 @@ class TestNormalizeClassicUnknownUrl:
 
     def test_general_sceme(self) -> None:
         assert urls.normalize_classic_unknown_url(UnknownUrl("//example.com?")) == "//example.com"
+
+    @pytest.mark.parametrize("prefix", ["http://", "https://", "//"])
+    @pytest.mark.parametrize(("port", "suffix"), [(80, ""), (443, ""), (8000, ":8000")])
+    def test_port_normalization(self, prefix: str, port: int, suffix: str) -> None:
+        url = UnknownUrl(f"{prefix}example.com:{port}/feed")
+
+        assert urls.normalize_classic_unknown_url(url) == f"{prefix}example.com{suffix}/feed"
 
     def test_relative_same_level(self) -> None:
         assert urls.normalize_classic_unknown_url(UnknownUrl("./a/b?x=y")) is None
@@ -699,11 +734,12 @@ class TestConstructResourceFUrl:
         ("raw_url", "expected_url"),
         [
             ("http://example.com/articles", "https://example.com/articles"),
-            ("//example.com:80/articles", "https://example.com:80/articles"),
+            ("//example.com:80/articles", "https://example.com/articles"),
+            ("//example.com:8000/articles", "https://example.com:8000/articles"),
         ],
     )
-    def test_preserves_the_port_when_setting_the_scheme(self, raw_url: str, expected_url: str) -> None:
-        resource = urls.construct_resource_f_url(urls.str_to_absolute_url(raw_url))
+    def test_port_when_setting_the_scheme(self, raw_url: AbsoluteUrl, expected_url: str) -> None:
+        resource = urls.construct_resource_f_url(raw_url)
         resource.scheme = "https"
 
         assert str(resource) == expected_url
