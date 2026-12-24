@@ -3,7 +3,7 @@ import pytest
 from furl import furl
 
 from ffun.domain import errors, urls
-from ffun.domain.entities import AbsoluteUrl, ResourceUrl, SourceUid, UnknownUrl, UrlUid
+from ffun.domain.entities import AbsoluteUrl, ResourceUrl, SourceUid, UnknownUrl, UrlSimilarityUid, UrlUid
 
 
 class TestAdjustClassicUrl:
@@ -147,44 +147,65 @@ class TestUrlToUid:
             ("//example.com   ", "example.com"),
             # trailing slash
             ("//example.com/", "example.com"),
-            ("//example.com//", "example.com"),
-            ("//example.com/path/", "example.com/path"),
+            ("//example.com//", "example.com//"),
+            ("//example.com/news", "example.com/news"),
+            ("//example.com/news/", "example.com/news/"),
+            ("//example.com/news//", "example.com/news//"),
             # uppercase
             ("//EXAMPLE.COM", "example.com"),
-            ("//exaMple.com/somE/pAth", "example.com/some/path"),
-            # pluses
+            ("//exaMple.com/somE/pAth", "example.com/somE/pAth"),
+            ("//example.com/%C3%89", "example.com/%C3%89"),
+            ("//example.com/É", "example.com/%C3%89"),
+            ("//example.com/feed?Tag=News", "example.com/feed?Tag=News"),
+            ("//User:Pass@EXAMPLE.COM/feed", "User:Pass@example.com/feed"),
+            # pluses and spaces
             ("//example.com/with+plus", "example.com/with+plus"),
-            ("//example.com/with%20space", "example.com/with+space"),
-            ("//example.com/with plus", "example.com/with+plus"),
+            ("//example.com/with%20plus", "example.com/with%20plus"),
+            ("//example.com/with plus", "example.com/with%20plus"),
+            ("//example.com/feed?a=x%2By", "example.com/feed?a=x%2By"),
+            ("//example.com/feed?a=x%20y", "example.com/feed?a=x+y"),
+            ("//example.com/feed?a=x+y", "example.com/feed?a=x+y"),
+            # escaped delimiters
+            ("//example.com/news%2Ffeed", "example.com/news%2Ffeed"),
+            ("//example.com/news/feed", "example.com/news/feed"),
+            ("//example.com/feed?a=x%26b%3Dy", "example.com/feed?a=x%26b%3Dy"),
+            ("//example.com/feed?a=x&b=y", "example.com/feed?a=x&b=y"),
             # quotes
-            ("//example.com/with%22quote", 'example.com/with"quote'),
+            ("//example.com/with%22quote", "example.com/with%22quote"),
             ("//example.com/with%27quote", "example.com/with'quote"),
             # query
+            ("//example.com?a=b&c=d", "example.com?a=b&c=d"),
             ("//example.com/?a=b&c=d", "example.com?a=b&c=d"),
-            ("//example.com/?c=d&a=b", "example.com?a=b&c=d"),
+            ("//example.com//?a=b&c=d", "example.com//?a=b&c=d"),
+            ("//example.com/?c=d&a=b", "example.com?c=d&a=b"),
+            ("//example.com/feed?a&b=", "example.com/feed?a&b="),
             # query with quotes
-            ("//example.com/?a=%22b%22", 'example.com?a="b"'),
-            ("//example.com/?a=%27b%27", "example.com?a='b'"),
-            # complex query with duplicates and sorting
-            ("//example.com/?c=d&a=g&e=f&a=b", "example.com?a=b&a=g&c=d&e=f"),
+            ("//example.com/?a=%22b%22", "example.com?a=%22b%22"),
+            ("//example.com/?a=%27b%27", "example.com?a=%27b%27"),
+            # preserve the order of repeated query parameters
+            ("//example.com/feed?b=2&a=1&b=1", "example.com/feed?b=2&a=1&b=1"),
+            ("//example.com/feed?tag=a!b&tag=a+b", "example.com/feed?tag=a%21b&tag=a+b"),
+            ("//example.com/feed?tag=a+b&tag=a!b", "example.com/feed?tag=a+b&tag=a%21b"),
             # double slashes
-            ("//example.com//path//to//resource", "example.com/path/to/resource"),
+            ("//example.com//path//to//resource", "example.com//path//to//resource"),
+            (
+                "https://www.nytimes.com/svc/collections/v1/publish/http://www.nytimes.com/section/fashion/rss.xml",
+                "www.nytimes.com/svc/collections/v1/publish/http://www.nytimes.com/section/fashion/rss.xml",
+            ),
+            ("//example.com/feed?url=http://news.example", "example.com/feed?url=http%3A%2F%2Fnews.example"),
             # unicode normalization
-            ("//example.com/%D0%BF%D1%80%D0%B8%D0%B2%D0%B5%D1%82", "example.com/привет"),
+            ("//example.com/привет", "example.com/%D0%BF%D1%80%D0%B8%D0%B2%D0%B5%D1%82"),
             # unicode complex symbols
-            ("//example.com/%E2%98%83", "example.com/☃"),
-            # unicode NFD to NFC
-            ("//example.com/й", "example.com/й"),
+            ("//example.com/%E2%98%83", "example.com/%E2%98%83"),
+            # Keep decomposed Unicode in the path, query name and query value.
+            ("//example.com/и\u0306", "example.com/%D0%B8%CC%86"),
+            ("//example.com/E\u0301?E\u0301=e\u0301", "example.com/E%CC%81?E%CC%81=e%CC%81"),
+            ("//example.com/E%CC%81?E%CC%81=e%CC%81", "example.com/E%CC%81?E%CC%81=e%CC%81"),
             # remove schema
             ("http://example.com", "example.com"),
             ("https://example.com", "example.com"),
             ("ftp://example.com", "example.com"),
             ("//example.com", "example.com"),
-            # remove ports
-            ("//example.com:666", "example.com"),
-            ("//example.com:666/path", "example.com/path"),
-            ("//example.com:80", "example.com"),
-            ("//example.com:443/path", "example.com/path"),
             # remove fragment
             ("//example.com#fragment", "example.com"),
             ("//example.com/path#fragment", "example.com/path"),
@@ -195,9 +216,101 @@ class TestUrlToUid:
     def test(self, url: AbsoluteUrl, uid: UrlUid) -> None:
         assert urls.url_to_uid(url) == uid
 
+    @pytest.mark.parametrize(
+        "url, uid",
+        [
+            ("http://example.com/feed", "example.com/feed"),
+            ("https://example.com/feed", "example.com/feed"),
+            ("//example.com/feed", "example.com/feed"),
+            ("http://example.com:80/feed", "example.com/feed"),
+            ("https://example.com:443/feed", "example.com/feed"),
+            ("http://example.com:443/feed", "example.com/feed"),
+            ("//example.com:443/feed", "example.com/feed"),
+            ("https://example.com:80/feed", "example.com/feed"),
+            ("//example.com:80/feed", "example.com/feed"),
+            ("http://example.com:8000/feed", "example.com:8000/feed"),
+            ("https://example.com:8000/feed", "example.com:8000/feed"),
+            ("//example.com:8001/feed", "example.com:8001/feed"),
+            ("//example.com:8000", "example.com:8000"),
+        ],
+    )
+    def test_port_normalization(self, url: AbsoluteUrl, uid: UrlUid) -> None:
+        assert urls.url_to_uid(url) == uid
+
+    def test_distinguishes_hosts_with_encoded_delimiters_in_user_info(self) -> None:
+        feed_url = urls.str_to_resource_url("http://realnews:8000/feed.xml")
+        other_url = urls.str_to_resource_url("http://realnews:8000%2Ffeed.xml%23@evil:8000/hijack.xml")
+
+        assert urls.url_to_host(feed_url) == "realnews"
+        assert urls.url_to_host(other_url) == "evil"
+        assert urls.url_to_uid(feed_url) != urls.url_to_uid(other_url)
+
     def test_unsupported_representation(self) -> None:
         with pytest.raises(AssertionError, match="linted urls"):
             urls.url_to_uid(AbsoluteUrl("at://did:plc:fakeperson000000000000000/app.bsky.actor.profile/self"))
+
+
+class TestUrlToSimilarityUid:
+    @pytest.mark.parametrize(
+        ("raw_url", "expected_uid"),
+        [
+            ("http://EXAMPLE.COM:8080//News///Feed//?B=2&A=1#latest", "example.com/news/feed?a=1&b=2"),
+            ("https://example.com:8443///", "example.com"),
+            ("//example.com/feed?Tag=Z&b=2&tag=A&Tag=A", "example.com/feed?b=2&tag=a&tag=a&tag=z"),
+            ("//example.com/feed?tag=one&tag&tag=", "example.com/feed?tag&tag=&tag=one"),
+            ("//example.com/feed?tag=&tag&tag=one", "example.com/feed?tag&tag=&tag=one"),
+            ("//example.com/E%CC%81?E%CC%81=E%CC%81", "example.com/%C3%A9?%C3%A9=%C3%A9"),
+        ],
+    )
+    def test_normalizes_candidates(self, raw_url: str, expected_uid: UrlSimilarityUid) -> None:
+        assert urls.url_to_similarity_uid(urls.str_to_absolute_url(raw_url)) == expected_uid
+
+    @pytest.mark.parametrize(
+        ("first", "second"),
+        [
+            ("//example.com/%C3%89", "//example.com/E%CC%81"),
+            ("//example.com/feed?%C3%89=1", "//example.com/feed?E%CC%81=1"),
+            ("//example.com/feed?Tag=%C3%89", "//example.com/feed?Tag=E%CC%81"),
+            ("//example.com/news%20feed", "//example.com/news+feed"),
+            ("https://example.com:8080/News//Feed/", "https://example.com/news/feed"),
+        ],
+    )
+    def test_groups_urls_with_distinct_uids(self, first: str, second: str) -> None:
+        first_url = urls.str_to_absolute_url(first)
+        second_url = urls.str_to_absolute_url(second)
+
+        assert urls.url_to_uid(first_url) != urls.url_to_uid(second_url)
+        assert urls.url_to_similarity_uid(first_url) == urls.url_to_similarity_uid(second_url)
+
+    @pytest.mark.parametrize(
+        ("first", "second"),
+        [
+            ("//example.com/news", "//other.example.com/news"),
+            ("//User:Pass@example.com/feed", "//user:Pass@example.com/feed"),
+            ("//User:Pass@example.com/feed", "//User:pass@example.com/feed"),
+            ("//%C3%89:Pass@example.com/feed", "//E%CC%81:Pass@example.com/feed"),
+            ("//User:%C3%89@example.com/feed", "//User:E%CC%81@example.com/feed"),
+            ("//example.com/news", "//example.com/sports"),
+            ("//example.com/news%2Ffeed", "//example.com/news/feed"),
+            ("//example.com/feed?a=x%26b%3Dy", "//example.com/feed?a=x&b=y"),
+            ("//example.com/feed?a=1", "//example.com/feed?a=2"),
+            ("//example.com/feed?a=1", "//example.com/feed?b=1"),
+            ("//example.com/feed?a=1", "//example.com/feed?a=1&a=1"),
+            ("http://realnews:8000/feed.xml", "http://realnews:8000%2Ffeed.xml%23@evil:8000/hijack.xml"),
+        ],
+    )
+    def test_keeps_distinct_groups(self, first: str, second: str) -> None:
+        first_url = urls.str_to_absolute_url(first)
+        second_url = urls.str_to_absolute_url(second)
+
+        assert urls.url_to_uid(first_url) != urls.url_to_uid(second_url)
+        assert urls.url_to_similarity_uid(first_url) != urls.url_to_similarity_uid(second_url)
+
+    def test_unsupported_representation(self) -> None:
+        url = AbsoluteUrl("at://did:plc:fakeperson000000000000000/app.bsky.actor.profile/self")
+
+        with pytest.raises(AssertionError, match="linted urls"):
+            urls.url_to_similarity_uid(url)
 
 
 class TestUrlToSourceUid:
@@ -324,6 +437,18 @@ class TestConstructFUrl:
         assert f_url is not None
         assert str(f_url) == url
 
+    @pytest.mark.parametrize(
+        ("url", "expected_url"),
+        [
+            ("http://example.com:443", "http://example.com"),
+            ("https://example.com:80", "https://example.com"),
+            ("//example.com:80", "//example.com"),
+            ("ftp://example.com:80", "ftp://example.com:80"),
+        ],
+    )
+    def test_port_normalization(self, url: str, expected_url: str) -> None:
+        assert str(urls.construct_f_url(url)) == expected_url
+
 
 class TestSchemaSupported:
 
@@ -373,6 +498,13 @@ class TestNormalizeClassicUnknownUrl:
     def test_general_sceme(self) -> None:
         assert urls.normalize_classic_unknown_url(UnknownUrl("//example.com?")) == "//example.com"
 
+    @pytest.mark.parametrize("prefix", ["http://", "https://", "//"])
+    @pytest.mark.parametrize(("port", "suffix"), [(80, ""), (443, ""), (8000, ":8000")])
+    def test_port_normalization(self, prefix: str, port: int, suffix: str) -> None:
+        url = UnknownUrl(f"{prefix}example.com:{port}/feed")
+
+        assert urls.normalize_classic_unknown_url(url) == f"{prefix}example.com{suffix}/feed"
+
     def test_relative_same_level(self) -> None:
         assert urls.normalize_classic_unknown_url(UnknownUrl("./a/b?x=y")) is None
 
@@ -403,12 +535,12 @@ class TestNormalizeClassicUnknownUrl:
         # longest logic path
         assert urls.normalize_classic_unknown_url(UnknownUrl("example.com/a/b/c?x=y#z")) == "//example.com/a/b/c?x=y#z"
 
-    def remove_trailing_root_slash(self) -> None:
+    def test_removes_only_a_single_root_slash(self) -> None:
         assert urls.normalize_classic_unknown_url(UnknownUrl("example.com")) == "//example.com"
         assert urls.normalize_classic_unknown_url(UnknownUrl("example.com/")) == "//example.com"
-        assert urls.normalize_classic_unknown_url(UnknownUrl("example.com//")) == "//example.com"
-        assert urls.normalize_classic_unknown_url(UnknownUrl("example.com///")) == "//example.com"
-        assert urls.normalize_classic_unknown_url(UnknownUrl("example.com////")) == "//example.com"
+        assert urls.normalize_classic_unknown_url(UnknownUrl("example.com//")) == "//example.com//"
+        assert urls.normalize_classic_unknown_url(UnknownUrl("example.com///")) == "//example.com///"
+        assert urls.normalize_classic_unknown_url(UnknownUrl("example.com////")) == "//example.com////"
 
     def test_non_standard_schema(self) -> None:
         assert urls.normalize_classic_unknown_url(UnknownUrl("newsletter:666:noreply@example.com")) is None
@@ -621,25 +753,37 @@ class TestFilterOutDuplicatedUrls:
     def test_no_urls(self) -> None:
         assert urls.filter_out_duplicated_urls([]) == []
 
-    def test_no_duplicates(self) -> None:
-        assert urls.filter_out_duplicated_urls(
-            [
-                urls.str_to_absolute_url("https://example.com/feed1"),
-                urls.str_to_absolute_url("https://example.com/feed2"),
-            ]
-        ) == [
-            "https://example.com/feed1",
-            "https://example.com/feed2",
+    def test_keeps_distinct_unicode_sequences_and_literal_pluses(self) -> None:
+        readable = urls.str_to_absolute_url("https://example.com/café noir")
+        escaped = urls.str_to_absolute_url("https://example.com/%63%61%66%C3%A9%20noir")
+        decomposed = urls.str_to_absolute_url("https://example.com/cafe%CC%81%20noir")
+        literal_plus = urls.str_to_absolute_url("https://example.com/café+noir")
+
+        assert urls.filter_out_duplicated_urls([readable, escaped, decomposed, literal_plus]) == [
+            readable,
+            decomposed,
+            literal_plus,
         ]
 
-    def test_duplicates(self) -> None:
-        assert urls.filter_out_duplicated_urls(
-            [
-                urls.str_to_absolute_url("https://example.com/feed1?a=b&c=d"),
-                urls.str_to_absolute_url("https://example.com/feed2"),
-                urls.str_to_absolute_url("https://example.com/feed1?c=d&a=b"),
-            ]
-        ) == ["https://example.com/feed1?a=b&c=d", "https://example.com/feed2"]
+    def test_keeps_urls_with_distinct_trailing_slashes(self) -> None:
+        news = urls.str_to_absolute_url("https://example.com/news")
+        single = urls.str_to_absolute_url("https://example.com/news/")
+        double = urls.str_to_absolute_url("https://example.com/news//")
+
+        assert urls.filter_out_duplicated_urls([news, single, double]) == [news, single, double]
+
+    def test_keeps_paths_with_different_slash_counts(self) -> None:
+        single_slash = urls.str_to_absolute_url("https://example.com/news/feed")
+        double_slash = urls.str_to_absolute_url("https://example.com/news//feed")
+
+        assert urls.filter_out_duplicated_urls([single_slash, double_slash]) == [single_slash, double_slash]
+
+    def test_keeps_distinct_query_orders_when_removing_duplicates(self) -> None:
+        original = urls.str_to_absolute_url("https://example.com/feed?a=b&c=d")
+        reordered = urls.str_to_absolute_url("https://example.com/feed?c=d&a=b")
+        same_uid = urls.str_to_absolute_url("http://example.com/feed?a=b&c=d")
+
+        assert urls.filter_out_duplicated_urls([original, reordered, same_uid, original]) == [original, reordered]
 
 
 class TestGetParentUrl:
@@ -686,11 +830,12 @@ class TestConstructResourceFUrl:
         ("raw_url", "expected_url"),
         [
             ("http://example.com/articles", "https://example.com/articles"),
-            ("//example.com:80/articles", "https://example.com:80/articles"),
+            ("//example.com:80/articles", "https://example.com/articles"),
+            ("//example.com:8000/articles", "https://example.com:8000/articles"),
         ],
     )
-    def test_preserves_the_port_when_setting_the_scheme(self, raw_url: str, expected_url: str) -> None:
-        resource = urls.construct_resource_f_url(urls.str_to_absolute_url(raw_url))
+    def test_port_when_setting_the_scheme(self, raw_url: AbsoluteUrl, expected_url: str) -> None:
+        resource = urls.construct_resource_f_url(raw_url)
         resource.scheme = "https"
 
         assert str(resource) == expected_url

@@ -2,7 +2,6 @@ import contextlib
 import re
 import unicodedata
 from typing import Annotated, Iterable, Iterator, MutableMapping, Protocol, cast
-from urllib.parse import quote_plus, unquote
 
 import pydantic
 import tldextract
@@ -11,7 +10,7 @@ from orderedmultidict import omdict
 
 from ffun.core import logging
 from ffun.domain import errors
-from ffun.domain.entities import AbsoluteUrl, ResourceUrl, SourceUid, UnknownUrl, UrlUid
+from ffun.domain.entities import AbsoluteUrl, ResourceUrl, SourceUid, UnknownUrl, UrlSimilarityUid, UrlUid
 
 logger = logging.get_module_logger()
 
@@ -116,7 +115,26 @@ def check_furl_error() -> Iterator[None]:  # noqa: CCR001
 def construct_f_url(url: UnknownUrl | AbsoluteUrl | str) -> FUrl | None:
     try:
         with check_furl_error():
-            return furl(url)  # type: ignore
+            f_url = cast(FUrl, furl(url))
+
+            # We treat HTTP and HTTPS as two ways to load the same feed.
+            # We assume port 80 serves HTTP and port 443 serves HTTPS.
+            # We drop either port from the URL and the UID even when it conflicts with the scheme.
+            # For example, given http://example.com:443/feed, the loader tries HTTPS on 443
+            # and falls back to HTTP on 80.
+            #
+            # A fail to follow this port convention is the problem of the source of the feed, not of FeedFun.
+            #
+            # A custom port can point to a different feed, so we keep it in the UID
+            # and use it for both protocols.
+            if schema_supported(f_url.scheme) and f_url.port in (80, 443):
+                # With a scheme set, furl would pin its default port when we clear the port.
+                scheme = f_url.scheme
+                f_url.scheme = None
+                f_url.port = None
+                f_url.scheme = scheme
+
+            return f_url
     except errors.ExpectedFUrlError:
         return None
 
@@ -180,9 +198,6 @@ def normalize_classic_unknown_url(url: UnknownUrl) -> AbsoluteUrl | None:  # noq
 
     if url.startswith("./") or url.startswith("../"):
         return None
-
-    # TODO: Somewhere here we may want to remove standard ports (80, 443).
-    #       In any case, loader ignores them and iterates over protocols starting from https
 
     if match := RE_SCHEMA.match(url):
         if not schema_supported(match.group(1)):
@@ -322,50 +337,109 @@ def url_to_uid(url: AbsoluteUrl) -> UrlUid:
     #
     # The rules are based on the next heuristics:
     #
-    # - readability is better than technical representation
+    # - prefer readable UIDs when doing so preserves the meaning of the URL
     # - it is ok to loss some corner URL forms, unless there is an explicit request to support them
 
-    normalized_url = url.lower().strip()
-
-    normalized_url = unquote(normalized_url)  # unquote all
-    normalized_url = quote_plus(normalized_url)  # quoute with replacing spaces with pluses
-    normalized_url = unquote(normalized_url)  # unquote all again, but keep pluses
-
-    normalized_url = unicodedata.normalize("NFC", normalized_url)
-
-    url_object = construct_f_url(normalized_url)
+    # Parse before decoding so escaped delimiters in userinfo cannot change the host.
+    url_object = construct_f_url(url.strip())
 
     assert url_object is not None, "url_to_uid should be called only with linted urls, but got unparsable url"
 
     url_object.scheme = None
-    url_object.port = None
     url_object.fragment = None
 
-    raw_params = cast(list[tuple[str, str]], url_object.query.params.allitems())  # type: ignore
+    # RFC 9110 section 4.2.3 treats only the scheme and host as case-insensitive.
+    # Blog platforms and social networks differ in which paths and query parameters are case-sensitive.
+    # We prefer duplicate feeds to a risk of silently replacing one feed's content with another's.
+    # In the future we can normalize more aggressively in individual integrations
+    # when the platform guarantees equivalence.
+    if url_object.host is not None:
+        url_object.host = unicodedata.normalize("NFC", url_object.host.lower())
 
-    url_object.query.params = omdict(sorted(raw_params))  # type: ignore
+    # Preserve the Unicode sequences in the path, query and credentials (RFC 3987, section 5.3.2.2).
+    # For example, /%C3%89conomie and /E%CC%81conomie both read as /Économie, but the loader sends
+    # different bytes and the server can return different feeds.
+    # Keep credentials in the UID because private feeds can share a host and path.
 
-    # Attention: we must not remove username:password from the url
-    #            because it will create a vector for hacking by accessing private news of other users
+    # Sites sometimes use consecutive slashes deliberately in a feed's path or query.
+    # For example, The New York Times embeds the URL of its Fashion section in the feed path.
+    # https://www.nytimes.com/svc/collections/v1/publish/http://www.nytimes.com/section/fashion/rss.xml
+    #
+    # Removing every empty path segment would turn the embedded http:// into http:/ in the UID.
+    # Keep trailing slashes too. A site can serve different feeds at /news and /news/.
+    # At the root, HTTP treats an empty path and "/" as equivalent for GET requests (RFC 9110, section 4.2.3).
+    if url_object.path == "/":
+        url_object.remove(path=True)
 
-    path = str(url_object.path)
-
-    while "//" in path:
-        path = path.replace("//", "/")
-
-    if path and path[-1] == "/":
-        path = path[:-1]
-
-    url_object.path = path  # type: ignore
-
-    # unquote again because furl will quote all parts of the url
-    resulted_url = unquote(str(url_object))
+    # We preserve query parameter order in the feed UID.
+    # For example, if a site filters posts by the first value of "tag",
+    # /feed?tag=python&tag=rust returns Python posts and /feed?tag=rust&tag=python returns Rust posts.
+    # Sorting would give both URLs the same UID, so readers would get whichever feed was added first.
+    #
+    # If a site guarantees that parameter order never changes the feed, we can sort the parameters
+    # in that site's integration to avoid duplicate feeds.
+    #
+    # Keep furl's escaping so data inside a path segment or query value stays distinct from separators.
+    # Decoding the whole URL would give ?tag=R%26D (one parameter) and ?tag=R&D (two parameters) the same UID.
+    resulted_url = str(url_object)
 
     # furl adds // at the beginning of the url in some cases
     if resulted_url.startswith("//"):
         resulted_url = resulted_url[2:]
 
     return UrlUid(resulted_url)
+
+
+def url_to_similarity_uid(url: AbsoluteUrl) -> UrlSimilarityUid:
+    """Group URLs that might serve the same feed.
+
+    Different feeds can share this key. Use url_to_uid() to select a feed for a subscription.
+    Like the original URL, the key can contain credentials => pay attention to how you use this key.
+    """
+    # Parse before decoding so escaped delimiters cannot change the host or split a path segment.
+    url_object = construct_f_url(url.strip())
+    assert url_object is not None, "url_to_similarity_uid requires linted urls, but got unparsable url"
+
+    def normalize_component(value: str) -> str:
+        return unicodedata.normalize("NFC", value.lower())
+
+    url_object.scheme = None
+    url_object.port = None
+    url_object.fragment = None
+
+    if url_object.host is not None:
+        url_object.host = normalize_component(url_object.host)
+
+    # Keep credentials unchanged. Even a difference in case or Unicode representation
+    # can identify a different private feed.
+    #
+    # Group paths that differ only by extra slashes or by a space written as "+".
+    segments = [normalize_component(segment).replace(" ", "+") for segment in url_object.path.segments if segment]
+    if segments:
+        url_object.path.segments = segments
+    else:
+        url_object.remove(path=True)
+
+    # Keep repeated parameters and sort a flag (?tag) before an empty value (?tag=).
+    def sort_key(pair: tuple[str, str | None]) -> tuple[str, bool, str]:
+        name, value = pair
+        return name, value is not None, value or ""
+
+    raw_params = cast(list[tuple[str, str | None]], url_object.query.params.allitems())  # type: ignore[attr-defined]
+    params = [
+        (normalize_component(key), normalize_component(value) if value is not None else None)
+        for key, value in raw_params
+    ]
+    params.sort(key=sort_key)
+    url_object.query.params = omdict(params)
+
+    return UrlSimilarityUid(str(url_object).removeprefix("//"))
+
+
+# IMPORTANT: Bump the corresponding version when a change to these functions, the URL parser or a
+# dependency can change stored UIDs. The feed migration checks both versions on every fresh install.
+url_to_uid._version: int = 1  # type: ignore[misc, attr-defined]
+url_to_similarity_uid._version: int = 1  # type: ignore[misc, attr-defined]
 
 
 # ATTENTION: see note at the top of the file

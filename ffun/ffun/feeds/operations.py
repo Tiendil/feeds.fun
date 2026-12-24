@@ -33,11 +33,15 @@ def row_to_feed(row: dict[str, Any]) -> Feed:
 
 async def save_feed(feed: Feed) -> FeedId:
     sql = """
-    INSERT INTO f_feeds (id, source_id, url, site_url, state, title, description, uid)
-    VALUES (%(id)s, %(source_id)s, %(url)s, %(site_url)s, %(state)s, %(title)s, %(description)s, %(uid)s)
+    INSERT INTO f_feeds (id, source_id, url, site_url, state, title, description, uid, similarity_uid)
+    VALUES (
+        %(id)s, %(source_id)s, %(url)s, %(site_url)s, %(state)s,
+        %(title)s, %(description)s, %(uid)s, %(similarity_uid)s
+    )
     """
 
     uid = domain_urls.url_to_uid(feed.url)
+    similarity_uid = domain_urls.url_to_similarity_uid(feed.url)
 
     try:
         await execute(
@@ -51,6 +55,7 @@ async def save_feed(feed: Feed) -> FeedId:
                 "title": feed.title,
                 "description": feed.description,
                 "uid": uid,
+                "similarity_uid": similarity_uid,
             },
         )
 

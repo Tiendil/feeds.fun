@@ -73,6 +73,7 @@ ResourceUrl = NewType("ResourceUrl", AbsoluteUrl)  # The whole resource, includi
 FeedUrl = NewType("FeedUrl", ResourceUrl)  # A resource designated as a feed source
 
 UrlUid = NewType("UrlUid", str)  # uid that was built from URL
+UrlSimilarityUid = NewType("UrlSimilarityUid", str)  # Different feeds can share this grouping key.
 SourceUid = NewType("SourceUid", str)  # uid that was built from URL
 
 USDCost = NewType("USDCost", decimal.Decimal)

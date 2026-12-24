@@ -174,11 +174,15 @@ class TestNormalizeSiteUrl:
         assert feed_rules._normalize_site_url(raw_url, feed_url) is None
 
     def test_rejects_a_url_with_the_same_feed_uid(self, feed_url: ResourceUrl) -> None:
-        assert feed_rules._normalize_site_url("http://example.com/feed", feed_url) is None
+        assert feed_rules._normalize_site_url("http://example.com/feed/", feed_url) is None
 
     @pytest.mark.parametrize(
         ("raw_url", "expected"),
-        [("/", "https://example.com/"), ("https://another-example.com", "https://another-example.com")],
+        [
+            ("/", "https://example.com/"),
+            ("/feed", "https://example.com/feed"),
+            ("https://another-example.com", "https://another-example.com"),
+        ],
     )
     def test_returns_a_resolved_site_url(self, feed_url: ResourceUrl, raw_url: str, expected: str) -> None:
         assert feed_rules._normalize_site_url(raw_url, feed_url) == expected
@@ -287,7 +291,7 @@ class TestExtractFeedSiteUrl:
             site_url=AbsoluteUrl("https://example.com"), tags=make.tags("fields"), remaining_loads=LoadBudget(2)
         )
 
-    @pytest.mark.parametrize("primary_link", [None, "http://", "https://example.com/feed", "mailto:test@example.com"])
+    @pytest.mark.parametrize("primary_link", [None, "http://", "https://example.com/feed/", "mailto:test@example.com"])
     def test_extract_field__uses_the_first_valid_alternate_site_link(
         self, channel_piece: FeedChannelPiece, primary_link: str | None
     ) -> None:
@@ -296,7 +300,7 @@ class TestExtractFeedSiteUrl:
             "links": [
                 "not-a-link",
                 {"href": "/self", "rel": "self"},
-                {"href": "/feed", "rel": "alternate"},
+                {"href": "/feed/", "rel": "alternate"},
                 {"href": "/other-rss", "rel": "alternate", "type": "application/rss+xml"},
                 {"href": "/", "rel": "alternate", "type": "text/html"},
                 {"href": "/ignored", "rel": "alternate", "type": "application/xhtml+xml"},
@@ -316,7 +320,7 @@ class TestExtractFeedSiteUrl:
             {},
             {"links": "not-a-list"},
             {"links": ["not-a-link"]},
-            {"links": [{"href": "/feed", "rel": "self"}, {"href": "/feed", "rel": "alternate"}]},
+            {"links": [{"href": "/feed/", "rel": "self"}, {"href": "/feed/", "rel": "alternate"}]},
         ],
     )
     def test_extract_field__returns_none_without_a_site_link(
