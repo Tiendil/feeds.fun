@@ -154,15 +154,24 @@ class TestUrlToUid:
             # uppercase
             ("//EXAMPLE.COM", "example.com"),
             ("//exaMple.com/somE/pAth", "example.com/somE/pAth"),
-            ("//example.com/%C3%89", "example.com/É"),
+            ("//example.com/%C3%89", "example.com/%C3%89"),
+            ("//example.com/É", "example.com/%C3%89"),
             ("//example.com/feed?Tag=News", "example.com/feed?Tag=News"),
             ("//User:Pass@EXAMPLE.COM/feed", "User:Pass@example.com/feed"),
-            # pluses
+            # pluses and spaces
             ("//example.com/with+plus", "example.com/with+plus"),
-            ("//example.com/with%20space", "example.com/with+space"),
-            ("//example.com/with plus", "example.com/with+plus"),
+            ("//example.com/with%20plus", "example.com/with%20plus"),
+            ("//example.com/with plus", "example.com/with%20plus"),
+            ("//example.com/feed?a=x%2By", "example.com/feed?a=x%2By"),
+            ("//example.com/feed?a=x%20y", "example.com/feed?a=x+y"),
+            ("//example.com/feed?a=x+y", "example.com/feed?a=x+y"),
+            # escaped delimiters
+            ("//example.com/news%2Ffeed", "example.com/news%2Ffeed"),
+            ("//example.com/news/feed", "example.com/news/feed"),
+            ("//example.com/feed?a=x%26b%3Dy", "example.com/feed?a=x%26b%3Dy"),
+            ("//example.com/feed?a=x&b=y", "example.com/feed?a=x&b=y"),
             # quotes
-            ("//example.com/with%22quote", 'example.com/with"quote'),
+            ("//example.com/with%22quote", "example.com/with%22quote"),
             ("//example.com/with%27quote", "example.com/with'quote"),
             # query
             ("//example.com?a=b&c=d", "example.com?a=b&c=d"),
@@ -171,25 +180,25 @@ class TestUrlToUid:
             ("//example.com/?c=d&a=b", "example.com?c=d&a=b"),
             ("//example.com/feed?a&b=", "example.com/feed?a&b="),
             # query with quotes
-            ("//example.com/?a=%22b%22", 'example.com?a="b"'),
-            ("//example.com/?a=%27b%27", "example.com?a='b'"),
+            ("//example.com/?a=%22b%22", "example.com?a=%22b%22"),
+            ("//example.com/?a=%27b%27", "example.com?a=%27b%27"),
             # preserve the order of repeated query parameters
             ("//example.com/feed?b=2&a=1&b=1", "example.com/feed?b=2&a=1&b=1"),
-            ("//example.com/feed?tag=a!b&tag=a+b", "example.com/feed?tag=a!b&tag=a+b"),
-            ("//example.com/feed?tag=a+b&tag=a!b", "example.com/feed?tag=a+b&tag=a!b"),
+            ("//example.com/feed?tag=a!b&tag=a+b", "example.com/feed?tag=a%21b&tag=a+b"),
+            ("//example.com/feed?tag=a+b&tag=a!b", "example.com/feed?tag=a+b&tag=a%21b"),
             # double slashes
             ("//example.com//path//to//resource", "example.com//path//to//resource"),
             (
                 "https://www.nytimes.com/svc/collections/v1/publish/http://www.nytimes.com/section/fashion/rss.xml",
                 "www.nytimes.com/svc/collections/v1/publish/http://www.nytimes.com/section/fashion/rss.xml",
             ),
-            ("//example.com/feed?url=http://news.example", "example.com/feed?url=http://news.example"),
+            ("//example.com/feed?url=http://news.example", "example.com/feed?url=http%3A%2F%2Fnews.example"),
             # unicode normalization
-            ("//example.com/%D0%BF%D1%80%D0%B8%D0%B2%D0%B5%D1%82", "example.com/привет"),
+            ("//example.com/привет", "example.com/%D0%BF%D1%80%D0%B8%D0%B2%D0%B5%D1%82"),
             # unicode complex symbols
-            ("//example.com/%E2%98%83", "example.com/☃"),
+            ("//example.com/%E2%98%83", "example.com/%E2%98%83"),
             # unicode NFD to NFC
-            ("//example.com/й", "example.com/й"),
+            ("//example.com/й", "example.com/%D0%B9"),
             # remove schema
             ("http://example.com", "example.com"),
             ("https://example.com", "example.com"),
@@ -678,6 +687,13 @@ class TestFilterOutDuplicatedUrls:
 
     def test_no_urls(self) -> None:
         assert urls.filter_out_duplicated_urls([]) == []
+
+    def test_keeps_a_literal_path_plus_distinct_from_a_space(self) -> None:
+        readable = urls.str_to_absolute_url("https://example.com/café noir")
+        escaped = urls.str_to_absolute_url("https://example.com/cafe%CC%81%20noir")
+        literal_plus = urls.str_to_absolute_url("https://example.com/café+noir")
+
+        assert urls.filter_out_duplicated_urls([readable, escaped, literal_plus]) == [readable, literal_plus]
 
     def test_keeps_urls_with_distinct_trailing_slashes(self) -> None:
         news = urls.str_to_absolute_url("https://example.com/news")

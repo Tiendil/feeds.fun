@@ -2,7 +2,6 @@ import contextlib
 import re
 import unicodedata
 from typing import Annotated, Iterable, Iterator, MutableMapping, Protocol, cast
-from urllib.parse import unquote
 
 import pydantic
 import tldextract
@@ -338,7 +337,7 @@ def url_to_uid(url: AbsoluteUrl) -> UrlUid:
     #
     # The rules are based on the next heuristics:
     #
-    # - readability is better than technical representation
+    # - prefer readable UIDs when doing so preserves the meaning of the URL
     # - it is ok to loss some corner URL forms, unless there is an explicit request to support them
 
     # Parse before decoding so escaped delimiters in userinfo cannot change the host.
@@ -391,7 +390,9 @@ def url_to_uid(url: AbsoluteUrl) -> UrlUid:
     ]
     url_object.query.params = omdict(params)  # type: ignore
 
-    resulted_url = unquote(str(url_object)).replace(" ", "+")
+    # Keep furl's escaping so data inside a path segment or query value stays distinct from separators.
+    # Decoding the whole URL would give ?tag=R%26D (one parameter) and ?tag=R&D (two parameters) the same UID.
+    resulted_url = str(url_object)
 
     # furl adds // at the beginning of the url in some cases
     if resulted_url.startswith("//"):
