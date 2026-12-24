@@ -6,7 +6,7 @@ import uuid
 import pytest
 import pytest_asyncio
 
-from ffun.core import utils
+from ffun.core import postgresql, utils
 from ffun.core.tests.helpers import Delta, TableSizeDelta, TableSizeNotChanged
 from ffun.domain.domain import new_feed_id
 from ffun.domain.entities import FeedId
@@ -86,6 +86,29 @@ class TestSaveFeed:
 
         with pytest.raises(errors.NoFeedFound):
             await get_feed(feed_2.id)
+
+    @pytest.mark.asyncio
+    async def test_saves_similar_feeds_separately(self) -> None:
+        suffix = uuid.uuid4().hex
+        first = await make.fake_feed(url=f"https://example.com/News/{suffix}")
+        second = await make.fake_feed(url=f"https://example.com/news/{suffix}/")
+
+        first_id = await save_feed(first)
+        second_id = await save_feed(second)
+
+        assert first_id != second_id
+
+        params: dict[str, list[FeedId]] = {"ids": [first_id, second_id]}
+        rows: list[dict[str, FeedId | str]] = await postgresql.execute(
+            "SELECT id, uid, similarity_uid FROM f_feeds WHERE id = ANY(%(ids)s)",
+            params,
+        )
+
+        similarity_uid = f"example.com/news/{suffix}"
+        assert {row["id"]: (row["uid"], row["similarity_uid"]) for row in rows} == {
+            first.id: (f"example.com/News/{suffix}", similarity_uid),
+            second.id: (f"example.com/news/{suffix}/", similarity_uid),
+        }
 
 
 class TestGetNextFeedToLoad:
