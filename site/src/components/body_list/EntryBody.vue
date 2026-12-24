@@ -5,12 +5,13 @@
       class="max-w-3xl flex-1 bg-white border rounded p-4">
       <h2
         v-if="url"
-        class="mt-0 mb-0"
-        ><a
+        class="mt-0 mb-0">
+        <a
           :href="url"
           target="_blank"
-          @click="emit('body-title-clicked')"
-          v-html="title" />
+          @click="emit('body-title-clicked')">
+          {{ title }}
+        </a>
       </h2>
 
       <body-list-references
@@ -28,17 +29,17 @@
       >
 
       <div
-        v-else-if="coverReference !== null || text"
+        v-else
         class="mt-4">
         <body-list-entry-cover
           v-if="coverReference !== null"
           :reference="coverReference"
           :container-width="bodyCardWidth" />
 
-        <div
-          v-if="text"
+        <sanitized-html
           class="ffun-entry-body prose max-w-none"
-          v-html="text" />
+          :html="text"
+          fallback="No description" />
 
         <div
           v-if="hasImageCover"

@@ -142,31 +142,25 @@ export function faviconForUrl(url: string): string | null {
   }
 }
 
-export function purifyTitle({raw, default_}: {raw: string | null; default_: string}) {
+export function purifyTitle(raw: string | null) {
   if (raw === null) {
-    return default_;
+    return "";
   }
 
-  let title = DOMPurify.sanitize(raw, {ALLOWED_TAGS: []}).trim();
+  const fragment = DOMPurify.sanitize(raw, {ALLOWED_TAGS: [], RETURN_DOM_FRAGMENT: true});
 
-  if (title.length === 0) {
-    return default_;
-  }
-
-  title = hardenLinksSecurityAttributes(title);
-
-  return title;
+  return fragment.textContent?.trim() ?? "";
 }
 
-export function purifyBody({raw, default_}: {raw: string | null; default_: string}) {
+export function purifyBody(raw: string | null) {
   if (raw === null) {
-    return default_;
+    return "";
   }
 
   let body = DOMPurify.sanitize(raw, iframeSanitizer.DOM_PURIFY_IFRAME_OPTIONS).trim();
 
   if (body.length === 0) {
-    return default_;
+    return "";
   }
 
   body = removeInterferingAttributes(body);

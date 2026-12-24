@@ -47,9 +47,9 @@
         <div
           class="flex min-w-0 cursor-pointer items-baseline gap-2"
           @click="onTitleClick">
-          <span
-            class="flex-shrink-0 min-w-fit line-clamp-1 mb-0"
-            v-html="purifiedTitle" />
+          <span class="flex-shrink-0 min-w-fit line-clamp-1 mb-0">
+            {{ purifiedTitle }}
+          </span>
 
           <span
             v-if="purifiedDescriptionPreview"
@@ -83,7 +83,7 @@
     :title="purifiedTitle"
     :loading="feed.entriesLoadedDetails === null"
     :references="feedReferences"
-    :text="purifiedDescription">
+    :text="feed.description">
     <template
       v-if="feed.entriesLoadedDetails !== null"
       #body-prefix>
@@ -111,19 +111,11 @@
   });
 
   const purifiedTitle = computed(() => {
-    return utils.purifyTitle({raw: properties.feed.title, default_: properties.feed.url});
+    return utils.purifyTitle(properties.feed.title) || properties.feed.url;
   });
 
   const purifiedDescriptionPreview = computed(() => {
-    if (properties.feed.description === null) {
-      return "";
-    }
-
-    return utils.purifyTitle({raw: properties.feed.description, default_: ""});
-  });
-
-  const purifiedDescription = computed(() => {
-    return utils.purifyBody({raw: properties.feed.description, default_: "No description"});
+    return utils.purifyTitle(properties.feed.description);
   });
 
   const bodyTitleUrl = computed(() => {

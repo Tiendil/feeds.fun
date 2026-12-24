@@ -8,10 +8,12 @@
       <external-url
         class="ffun-normal-link"
         :url="feed.url"
-        :text="feed.title" />
+        :text="utils.purifyTitle(feed.title)" />
     </h3>
 
-    <p v-html="feed.description" />
+    <sanitized-html
+      class="prose max-w-none mb-1"
+      :html="feed.description" />
 
     <ul class="list-disc list-inside">
       <li
@@ -20,21 +22,15 @@
         <external-url
           class="ffun-normal-link"
           :url="entry.url"
-          :text="entry.title" />
+          :text="utils.purifyTitle(entry.title)" />
       </li>
     </ul>
   </div>
 </template>
 
 <script lang="ts" setup>
-  import {computed, ref} from "vue";
   import type * as t from "@/logic/types";
-  import * as e from "@/logic/enums";
-  import * as api from "@/logic/api";
-  import {computedAsync} from "@vueuse/core";
-  import {useEntriesStore} from "@/stores/entries";
+  import * as utils from "@/logic/utils";
 
-  const props = defineProps<{feed: t.FeedInfo}>();
+  defineProps<{feed: t.FeedInfo}>();
 </script>
-
-<style scoped></style>

@@ -96,6 +96,7 @@ frontend_modules = "@/site/src/logic/*.ts | @/site/src/stores/*.ts"
 frontend_components = "frontend_vue - (@/site/src/App.vue | @/site/src/views/**/*.vue)"
 component_registry = "@/site/src/main.ts"
 component_registration_test = "@/site/src/tests/componentRegistration.test.ts"
+html_rendering_test = "@/site/src/tests/htmlRendering.test.ts"
 
 python_utilities = "@/bin/**/*.py | @/feeds_collections/**/*.py"
 project_typescript = "frontend_typescript | @/site/*.ts"
@@ -144,6 +145,7 @@ rules = [
   "backend_production[identity=$P] => backend_named_tests[named_for=$P]",
   "frontend_modules[identity=$P] => frontend_named_tests[named_for=$P]",
   "component_registry | frontend_components => component_registration_test",
+  "frontend_vue => html_rendering_test",
 ]
 
 [relations.governs]

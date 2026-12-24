@@ -1,9 +1,7 @@
 import {afterEach, describe, expect, it, vi} from "vitest";
-import DOMPurify from "dompurify";
 import {purifyBody, purifyTitle, timeSince} from "@/logic/utils";
 
 afterEach(() => {
-  vi.restoreAllMocks();
   vi.useRealTimers();
 });
 
@@ -32,6 +30,10 @@ describe("timeSince", () => {
 });
 
 describe("purifyBody", () => {
+  it.each([null, "", "   ", "<script></script>"])("returns empty HTML for %j", (raw) => {
+    expect(purifyBody(raw)).toBe("");
+  });
+
   it("removes styling and page behavior attributes", () => {
     const raw = `
       <p aria-label="Summary" class="lead" data-id="42" dir="rtl" id="entry"
@@ -56,7 +58,7 @@ describe("purifyBody", () => {
       </svg>
     `;
 
-    const purified = purifyBody({raw, default_: "No description"});
+    const purified = purifyBody(raw);
 
     expect(purified).toContain('aria-label="Summary"');
     expect(purified).toContain('dir="rtl"');
@@ -102,7 +104,7 @@ describe("purifyBody", () => {
   it("sets required security attributes for links", () => {
     const raw = '<a href="https://example.com" target="_self" rel="noopener" referrerpolicy="unsafe-url">Example</a>';
 
-    const purified = purifyBody({raw, default_: "No description"});
+    const purified = purifyBody(raw);
 
     expect(purified).toContain('href="https://example.com"');
     expect(purified).toContain('target="_blank"');
@@ -123,7 +125,7 @@ describe("purifyBody", () => {
       </iframe>
     `;
 
-    const purified = purifyBody({raw, default_: "No description"});
+    const purified = purifyBody(raw);
     const parsed = new DOMParser().parseFromString(purified, "text/html");
     const iframe = parsed.body.querySelector("iframe");
 
@@ -144,7 +146,7 @@ describe("purifyBody", () => {
   it("strips srcdoc from sanitized iframes", () => {
     const raw = '<iframe src="https://www.youtube-nocookie.com/embed/video-id" srcdoc="<p>HTML</p>"></iframe>';
 
-    const purified = purifyBody({raw, default_: "No description"});
+    const purified = purifyBody(raw);
     const parsed = new DOMParser().parseFromString(purified, "text/html");
     const iframe = parsed.body.querySelector("iframe");
 
@@ -154,21 +156,17 @@ describe("purifyBody", () => {
 });
 
 describe("purifyTitle", () => {
-  it("returns default value for null and empty values", () => {
-    expect(purifyTitle({raw: null, default_: "No title"})).toBe("No title");
-    expect(purifyTitle({raw: "   ", default_: "No title"})).toBe("No title");
+  it.each([null, "", "   ", "<img alt='Title'>"])("returns an empty string for %j", (raw) => {
+    expect(purifyTitle(raw)).toBe("");
   });
 
-  it("sets required security attributes for links in sanitized output", () => {
-    vi.spyOn(DOMPurify, "sanitize").mockReturnValue(
-      '<a href="https://example.com" target="_self" rel="noopener" referrerpolicy="unsafe-url">Example</a>'
-    );
-
-    const purified = purifyTitle({raw: "Example title", default_: "No title"});
-
-    expect(purified).toContain('href="https://example.com"');
-    expect(purified).toContain('target="_blank"');
-    expect(purified).toContain('rel="noopener noreferrer nofollow"');
-    expect(purified).toContain('referrerpolicy="strict-origin-when-cross-origin"');
+  it.each([
+    ["  <b>Hello</b>  ", "Hello"],
+    ['<a href="https://example.com">News</a>', "News"],
+    ["Tom &amp; Jerry", "Tom & Jerry"],
+    ["&lt;example&gt;", "<example>"],
+    ["&amp;lt;example&amp;gt;", "&lt;example&gt;"]
+  ])("returns plain text for %s", (raw, expected) => {
+    expect(purifyTitle(raw)).toBe(expected);
   });
 });
