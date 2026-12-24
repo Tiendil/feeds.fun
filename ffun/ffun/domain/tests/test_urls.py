@@ -147,8 +147,10 @@ class TestUrlToUid:
             ("//example.com   ", "example.com"),
             # trailing slash
             ("//example.com/", "example.com"),
-            ("//example.com//", "example.com"),
-            ("//example.com/path/", "example.com/path"),
+            ("//example.com//", "example.com//"),
+            ("//example.com/news", "example.com/news"),
+            ("//example.com/news/", "example.com/news/"),
+            ("//example.com/news//", "example.com/news//"),
             # uppercase
             ("//EXAMPLE.COM", "example.com"),
             ("//exaMple.com/somE/pAth", "example.com/somE/pAth"),
@@ -163,7 +165,9 @@ class TestUrlToUid:
             ("//example.com/with%22quote", 'example.com/with"quote'),
             ("//example.com/with%27quote", "example.com/with'quote"),
             # query
+            ("//example.com?a=b&c=d", "example.com?a=b&c=d"),
             ("//example.com/?a=b&c=d", "example.com?a=b&c=d"),
+            ("//example.com//?a=b&c=d", "example.com//?a=b&c=d"),
             ("//example.com/?c=d&a=b", "example.com?c=d&a=b"),
             ("//example.com/feed?a&b=", "example.com/feed?a&b="),
             # query with quotes
@@ -174,7 +178,12 @@ class TestUrlToUid:
             ("//example.com/feed?tag=a!b&tag=a+b", "example.com/feed?tag=a!b&tag=a+b"),
             ("//example.com/feed?tag=a+b&tag=a!b", "example.com/feed?tag=a+b&tag=a!b"),
             # double slashes
-            ("//example.com//path//to//resource", "example.com/path/to/resource"),
+            ("//example.com//path//to//resource", "example.com//path//to//resource"),
+            (
+                "https://www.nytimes.com/svc/collections/v1/publish/http://www.nytimes.com/section/fashion/rss.xml",
+                "www.nytimes.com/svc/collections/v1/publish/http://www.nytimes.com/section/fashion/rss.xml",
+            ),
+            ("//example.com/feed?url=http://news.example", "example.com/feed?url=http://news.example"),
             # unicode normalization
             ("//example.com/%D0%BF%D1%80%D0%B8%D0%B2%D0%B5%D1%82", "example.com/привет"),
             # unicode complex symbols
@@ -452,12 +461,12 @@ class TestNormalizeClassicUnknownUrl:
         # longest logic path
         assert urls.normalize_classic_unknown_url(UnknownUrl("example.com/a/b/c?x=y#z")) == "//example.com/a/b/c?x=y#z"
 
-    def remove_trailing_root_slash(self) -> None:
+    def test_removes_only_a_single_root_slash(self) -> None:
         assert urls.normalize_classic_unknown_url(UnknownUrl("example.com")) == "//example.com"
         assert urls.normalize_classic_unknown_url(UnknownUrl("example.com/")) == "//example.com"
-        assert urls.normalize_classic_unknown_url(UnknownUrl("example.com//")) == "//example.com"
-        assert urls.normalize_classic_unknown_url(UnknownUrl("example.com///")) == "//example.com"
-        assert urls.normalize_classic_unknown_url(UnknownUrl("example.com////")) == "//example.com"
+        assert urls.normalize_classic_unknown_url(UnknownUrl("example.com//")) == "//example.com//"
+        assert urls.normalize_classic_unknown_url(UnknownUrl("example.com///")) == "//example.com///"
+        assert urls.normalize_classic_unknown_url(UnknownUrl("example.com////")) == "//example.com////"
 
     def test_non_standard_schema(self) -> None:
         assert urls.normalize_classic_unknown_url(UnknownUrl("newsletter:666:noreply@example.com")) is None
@@ -670,16 +679,18 @@ class TestFilterOutDuplicatedUrls:
     def test_no_urls(self) -> None:
         assert urls.filter_out_duplicated_urls([]) == []
 
-    def test_no_duplicates(self) -> None:
-        assert urls.filter_out_duplicated_urls(
-            [
-                urls.str_to_absolute_url("https://example.com/feed1"),
-                urls.str_to_absolute_url("https://example.com/feed2"),
-            ]
-        ) == [
-            "https://example.com/feed1",
-            "https://example.com/feed2",
-        ]
+    def test_keeps_urls_with_distinct_trailing_slashes(self) -> None:
+        news = urls.str_to_absolute_url("https://example.com/news")
+        single = urls.str_to_absolute_url("https://example.com/news/")
+        double = urls.str_to_absolute_url("https://example.com/news//")
+
+        assert urls.filter_out_duplicated_urls([news, single, double]) == [news, single, double]
+
+    def test_keeps_paths_with_different_slash_counts(self) -> None:
+        single_slash = urls.str_to_absolute_url("https://example.com/news/feed")
+        double_slash = urls.str_to_absolute_url("https://example.com/news//feed")
+
+        assert urls.filter_out_duplicated_urls([single_slash, double_slash]) == [single_slash, double_slash]
 
     def test_keeps_distinct_query_orders_when_removing_duplicates(self) -> None:
         original = urls.str_to_absolute_url("https://example.com/feed?a=b&c=d")

@@ -365,9 +365,17 @@ def url_to_uid(url: AbsoluteUrl) -> UrlUid:
     if url_object.password is not None:
         url_object.password = normalize_component(url_object.password)
 
-    url_object.path.segments = [normalize_component(segment) for segment in url_object.path.segments if segment]
-    if not url_object.path.segments:
+    # Sites sometimes use consecutive slashes deliberately in a feed's path or query.
+    # For example, The New York Times embeds the URL of its Fashion section in the feed path.
+    # https://www.nytimes.com/svc/collections/v1/publish/http://www.nytimes.com/section/fashion/rss.xml
+    #
+    # Removing every empty path segment would turn the embedded http:// into http:/ in the UID.
+    # Keep trailing slashes too. A site can serve different feeds at /news and /news/.
+    # At the root, HTTP treats an empty path and "/" as equivalent for GET requests (RFC 9110, section 4.2.3).
+    if url_object.path == "/":
         url_object.remove(path=True)
+    else:
+        url_object.path.segments = [normalize_component(segment) for segment in url_object.path.segments]
 
     # We preserve query parameter order in the feed UID.
     # For example, if a site filters posts by the first value of "tag",

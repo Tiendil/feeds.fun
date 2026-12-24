@@ -3,7 +3,7 @@
   "site_url": "http://example.com",
   "title": "Some author",
   "description": "",
-  "uid": "example.com/feed",
+  "uid": "example.com/feed/",
   "entries": [
     {
       "title": "Entry title 1",
