@@ -194,6 +194,14 @@ class TestUrlToUid:
     )
     def test(self, url: AbsoluteUrl, uid: UrlUid) -> None:
         assert urls.url_to_uid(url) == uid
+    
+    def test_distinguishes_hosts_with_encoded_delimiters_in_user_info(self) -> None:
+        feed_url = urls.str_to_resource_url("http://realnews:8000/feed.xml")
+        other_url = urls.str_to_resource_url("http://realnews:8000%2Ffeed.xml%23@evil:8000/hijack.xml")
+
+        assert urls.url_to_host(feed_url) == "realnews"
+        assert urls.url_to_host(other_url) == "evil"
+        assert urls.url_to_uid(feed_url) != urls.url_to_uid(other_url)
 
     def test_unsupported_representation(self) -> None:
         with pytest.raises(AssertionError, match="linted urls"):
