@@ -354,7 +354,8 @@ def url_to_uid(url: AbsoluteUrl) -> UrlUid:
     # RFC 9110 section 4.2.3 treats only the scheme and host as case-insensitive.
     # Blog platforms and social networks differ in which paths and query parameters are case-sensitive.
     # We prefer duplicate feeds to a risk of silently replacing one feed's content with another's.
-    # In the future we can normalize more aggressively in individual integrations when the platform guarantees equivalence.
+    # In the future we can normalize more aggressively in individual integrations
+    # when the platform guarantees equivalence.
     if url_object.host is not None:
         url_object.host = normalize_component(url_object.host.lower())
 
@@ -388,7 +389,7 @@ def url_to_uid(url: AbsoluteUrl) -> UrlUid:
         (normalize_component(key), normalize_component(value) if value is not None else None)
         for key, value in raw_params
     ]
-    url_object.query.params = omdict(params)  # type: ignore
+    url_object.query.params = omdict(params)
 
     # Keep furl's escaping so data inside a path segment or query value stays distinct from separators.
     # Decoding the whole URL would give ?tag=R%26D (one parameter) and ?tag=R&D (two parameters) the same UID.
