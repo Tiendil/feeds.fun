@@ -369,15 +369,20 @@ def url_to_uid(url: AbsoluteUrl) -> UrlUid:
     if not url_object.path.segments:
         url_object.remove(path=True)
 
+    # We preserve query parameter order in the feed UID.
+    # For example, if a site filters posts by the first value of "tag",
+    # /feed?tag=python&tag=rust returns Python posts and /feed?tag=rust&tag=python returns Rust posts.
+    # Sorting would give both URLs the same UID, so readers would get whichever feed was added first.
+    #
+    # If a site guarantees that parameter order never changes the feed, we can sort the parameters
+    # in that site's integration to avoid duplicate feeds.
     raw_params = cast(list[tuple[str, str | None]], url_object.query.params.allitems())  # type: ignore
     params = [
         (normalize_component(key), normalize_component(value) if value is not None else None)
         for key, value in raw_params
     ]
-    params.sort(key=lambda pair: (pair[0], pair[1] or ""))
     url_object.query.params = omdict(params)  # type: ignore
 
-    # Format spaces as pluses only after sorting the decoded query parameters.
     resulted_url = unquote(str(url_object)).replace(" ", "+")
 
     # furl adds // at the beginning of the url in some cases

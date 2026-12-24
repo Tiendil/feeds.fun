@@ -164,14 +164,15 @@ class TestUrlToUid:
             ("//example.com/with%27quote", "example.com/with'quote"),
             # query
             ("//example.com/?a=b&c=d", "example.com?a=b&c=d"),
-            ("//example.com/?c=d&a=b", "example.com?a=b&c=d"),
+            ("//example.com/?c=d&a=b", "example.com?c=d&a=b"),
             ("//example.com/feed?a&b=", "example.com/feed?a&b="),
             # query with quotes
             ("//example.com/?a=%22b%22", 'example.com?a="b"'),
             ("//example.com/?a=%27b%27", "example.com?a='b'"),
-            # complex query with duplicates and sorting
-            ("//example.com/?c=d&a=g&e=f&a=b", "example.com?a=b&a=g&c=d&e=f"),
-            ("//example.com/feed?tag=a!b&tag=a+b", "example.com/feed?tag=a+b&tag=a!b"),
+            # preserve the order of repeated query parameters
+            ("//example.com/feed?b=2&a=1&b=1", "example.com/feed?b=2&a=1&b=1"),
+            ("//example.com/feed?tag=a!b&tag=a+b", "example.com/feed?tag=a!b&tag=a+b"),
+            ("//example.com/feed?tag=a+b&tag=a!b", "example.com/feed?tag=a+b&tag=a!b"),
             # double slashes
             ("//example.com//path//to//resource", "example.com/path/to/resource"),
             # unicode normalization
@@ -680,14 +681,12 @@ class TestFilterOutDuplicatedUrls:
             "https://example.com/feed2",
         ]
 
-    def test_duplicates(self) -> None:
-        assert urls.filter_out_duplicated_urls(
-            [
-                urls.str_to_absolute_url("https://example.com/feed1?a=b&c=d"),
-                urls.str_to_absolute_url("https://example.com/feed2"),
-                urls.str_to_absolute_url("https://example.com/feed1?c=d&a=b"),
-            ]
-        ) == ["https://example.com/feed1?a=b&c=d", "https://example.com/feed2"]
+    def test_keeps_distinct_query_orders_when_removing_duplicates(self) -> None:
+        original = urls.str_to_absolute_url("https://example.com/feed?a=b&c=d")
+        reordered = urls.str_to_absolute_url("https://example.com/feed?c=d&a=b")
+        same_uid = urls.str_to_absolute_url("http://example.com/feed?a=b&c=d")
+
+        assert urls.filter_out_duplicated_urls([original, reordered, same_uid, original]) == [original, reordered]
 
 
 class TestGetParentUrl:
