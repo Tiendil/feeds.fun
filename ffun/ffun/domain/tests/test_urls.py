@@ -3,7 +3,7 @@ import pytest
 from furl import furl
 
 from ffun.domain import errors, urls
-from ffun.domain.entities import AbsoluteUrl, ResourceUrl, SourceUid, UnknownUrl, UrlUid
+from ffun.domain.entities import AbsoluteUrl, ResourceUrl, SourceUid, UnknownUrl, UrlSimilarityUid, UrlUid
 
 
 class TestAdjustClassicUrl:
@@ -246,6 +246,64 @@ class TestUrlToUid:
     def test_unsupported_representation(self) -> None:
         with pytest.raises(AssertionError, match="linted urls"):
             urls.url_to_uid(AbsoluteUrl("at://did:plc:fakeperson000000000000000/app.bsky.actor.profile/self"))
+
+
+class TestUrlToSimilarityUid:
+    @pytest.mark.parametrize(
+        ("raw_url", "expected_uid"),
+        [
+            ("http://EXAMPLE.COM:8080//News///Feed//?B=2&A=1#latest", "example.com/news/feed?a=1&b=2"),
+            ("https://example.com:8443///", "example.com"),
+            ("//example.com/feed?Tag=Z&b=2&tag=A&Tag=A", "example.com/feed?b=2&tag=a&tag=a&tag=z"),
+            ("//example.com/feed?tag=one&tag&tag=", "example.com/feed?tag&tag=&tag=one"),
+            ("//example.com/feed?tag=&tag&tag=one", "example.com/feed?tag&tag=&tag=one"),
+        ],
+    )
+    def test_normalizes_candidates(self, raw_url: str, expected_uid: UrlSimilarityUid) -> None:
+        assert urls.url_to_similarity_uid(urls.str_to_absolute_url(raw_url)) == expected_uid
+
+    @pytest.mark.parametrize(
+        ("first", "second"),
+        [
+            ("//example.com/%C3%89", "//example.com/e%CC%81"),
+            ("//example.com/feed?Tag=%C3%89", "//example.com/feed?tag=e%CC%81"),
+            ("//example.com/news%20feed", "//example.com/news+feed"),
+            ("https://example.com:8080/News//Feed/", "https://example.com/news/feed"),
+        ],
+    )
+    def test_groups_urls_with_distinct_uids(self, first: str, second: str) -> None:
+        first_url = urls.str_to_absolute_url(first)
+        second_url = urls.str_to_absolute_url(second)
+
+        assert urls.url_to_uid(first_url) != urls.url_to_uid(second_url)
+        assert urls.url_to_similarity_uid(first_url) == urls.url_to_similarity_uid(second_url)
+
+    @pytest.mark.parametrize(
+        ("first", "second"),
+        [
+            ("//example.com/news", "//other.example.com/news"),
+            ("//User:Pass@example.com/feed", "//user:Pass@example.com/feed"),
+            ("//User:Pass@example.com/feed", "//User:pass@example.com/feed"),
+            ("//example.com/news", "//example.com/sports"),
+            ("//example.com/news%2Ffeed", "//example.com/news/feed"),
+            ("//example.com/feed?a=x%26b%3Dy", "//example.com/feed?a=x&b=y"),
+            ("//example.com/feed?a=1", "//example.com/feed?a=2"),
+            ("//example.com/feed?a=1", "//example.com/feed?b=1"),
+            ("//example.com/feed?a=1", "//example.com/feed?a=1&a=1"),
+            ("http://realnews:8000/feed.xml", "http://realnews:8000%2Ffeed.xml%23@evil:8000/hijack.xml"),
+        ],
+    )
+    def test_keeps_distinct_groups(self, first: str, second: str) -> None:
+        first_url = urls.str_to_absolute_url(first)
+        second_url = urls.str_to_absolute_url(second)
+
+        assert urls.url_to_similarity_uid(first_url) != urls.url_to_similarity_uid(second_url)
+
+    def test_unsupported_representation(self) -> None:
+        url = AbsoluteUrl("at://did:plc:fakeperson000000000000000/app.bsky.actor.profile/self")
+
+        with pytest.raises(AssertionError, match="linted urls"):
+            urls.url_to_similarity_uid(url)
 
 
 class TestUrlToSourceUid:

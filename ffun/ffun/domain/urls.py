@@ -10,7 +10,7 @@ from orderedmultidict import omdict
 
 from ffun.core import logging
 from ffun.domain import errors
-from ffun.domain.entities import AbsoluteUrl, ResourceUrl, SourceUid, UnknownUrl, UrlUid
+from ffun.domain.entities import AbsoluteUrl, ResourceUrl, SourceUid, UnknownUrl, UrlSimilarityUid, UrlUid
 
 logger = logging.get_module_logger()
 
@@ -400,6 +400,55 @@ def url_to_uid(url: AbsoluteUrl) -> UrlUid:
         resulted_url = resulted_url[2:]
 
     return UrlUid(resulted_url)
+
+
+def url_to_similarity_uid(url: AbsoluteUrl) -> UrlSimilarityUid:
+    """Group URLs that might serve the same feed.
+
+    Different feeds can share this key. Use url_to_uid() to select a feed for a subscription.
+    Like the original URL, the key can contain credentials => pay attention to how you use this key.
+    """
+    # Parse before decoding so escaped delimiters cannot change the host or split a path segment.
+    url_object = construct_f_url(url.strip())
+    assert url_object is not None, "url_to_similarity_uid requires linted urls, but got unparsable url"
+
+    def normalize_component(value: str) -> str:
+        return unicodedata.normalize("NFC", value.lower())
+
+    url_object.scheme = None
+    url_object.port = None
+    url_object.fragment = None
+
+    if url_object.host is not None:
+        url_object.host = normalize_component(url_object.host)
+
+    # Private feeds can differ only in the case of their credentials.
+    if url_object.username is not None:
+        url_object.username = unicodedata.normalize("NFC", url_object.username)
+    if url_object.password is not None:
+        url_object.password = unicodedata.normalize("NFC", url_object.password)
+
+    # Group paths that differ only by extra slashes or by a space written as "+".
+    segments = [normalize_component(segment).replace(" ", "+") for segment in url_object.path.segments if segment]
+    if segments:
+        url_object.path.segments = segments
+    else:
+        url_object.remove(path=True)
+
+    # Keep repeated parameters and sort a flag (?tag) before an empty value (?tag=).
+    def sort_key(pair: tuple[str, str | None]) -> tuple[str, bool, str]:
+        name, value = pair
+        return name, value is not None, value or ""
+
+    raw_params = cast(list[tuple[str, str | None]], url_object.query.params.allitems())  # type: ignore[attr-defined]
+    params = [
+        (normalize_component(key), normalize_component(value) if value is not None else None)
+        for key, value in raw_params
+    ]
+    params.sort(key=sort_key)
+    url_object.query.params = omdict(params)
+
+    return UrlSimilarityUid(str(url_object).removeprefix("//"))
 
 
 # ATTENTION: see note at the top of the file
