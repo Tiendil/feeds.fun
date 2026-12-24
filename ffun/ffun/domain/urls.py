@@ -331,14 +331,18 @@ def url_to_uid(url: AbsoluteUrl) -> UrlUid:
     assert url_object is not None, "url_to_uid should be called only with linted urls, but got unparsable url"
 
     def normalize_component(value: str) -> str:
-        return unicodedata.normalize("NFC", value.lower())
+        return unicodedata.normalize("NFC", value)
 
     url_object.scheme = None
     url_object.port = None
     url_object.fragment = None
 
+    # RFC 9110 section 4.2.3 treats only the scheme and host as case-insensitive.
+    # Blog platforms and social networks differ in which paths and query parameters are case-sensitive.
+    # We prefer duplicate feeds to a risk of silently replacing one feed's content with another's.
+    # In the future we can normalize more aggressively in individual integrations when the platform guarantees equivalence.
     if url_object.host is not None:
-        url_object.host = normalize_component(url_object.host)
+        url_object.host = normalize_component(url_object.host.lower())
 
     # Keep userinfo in the UID because private feeds can share a host and path.
     if url_object.username is not None:

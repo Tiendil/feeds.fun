@@ -151,7 +151,10 @@ class TestUrlToUid:
             ("//example.com/path/", "example.com/path"),
             # uppercase
             ("//EXAMPLE.COM", "example.com"),
-            ("//exaMple.com/somE/pAth", "example.com/some/path"),
+            ("//exaMple.com/somE/pAth", "example.com/somE/pAth"),
+            ("//example.com/%C3%89", "example.com/É"),
+            ("//example.com/feed?Tag=News", "example.com/feed?Tag=News"),
+            ("//User:Pass@EXAMPLE.COM/feed", "User:Pass@example.com/feed"),
             # pluses
             ("//example.com/with+plus", "example.com/with+plus"),
             ("//example.com/with%20space", "example.com/with+space"),
