@@ -162,11 +162,13 @@ class TestUrlToUid:
             # query
             ("//example.com/?a=b&c=d", "example.com?a=b&c=d"),
             ("//example.com/?c=d&a=b", "example.com?a=b&c=d"),
+            ("//example.com/feed?a&b=", "example.com/feed?a&b="),
             # query with quotes
             ("//example.com/?a=%22b%22", 'example.com?a="b"'),
             ("//example.com/?a=%27b%27", "example.com?a='b'"),
             # complex query with duplicates and sorting
             ("//example.com/?c=d&a=g&e=f&a=b", "example.com?a=b&a=g&c=d&e=f"),
+            ("//example.com/feed?tag=a!b&tag=a+b", "example.com/feed?tag=a+b&tag=a!b"),
             # double slashes
             ("//example.com//path//to//resource", "example.com/path/to/resource"),
             # unicode normalization

@@ -2,7 +2,7 @@ import contextlib
 import re
 import unicodedata
 from typing import Annotated, Iterable, Iterator, MutableMapping, Protocol, cast
-from urllib.parse import quote_plus, unquote
+from urllib.parse import unquote
 
 import pydantic
 import tldextract
@@ -325,41 +325,41 @@ def url_to_uid(url: AbsoluteUrl) -> UrlUid:
     # - readability is better than technical representation
     # - it is ok to loss some corner URL forms, unless there is an explicit request to support them
 
-    normalized_url = url.lower().strip()
-
-    normalized_url = unquote(normalized_url)  # unquote all
-    normalized_url = quote_plus(normalized_url)  # quoute with replacing spaces with pluses
-    normalized_url = unquote(normalized_url)  # unquote all again, but keep pluses
-
-    normalized_url = unicodedata.normalize("NFC", normalized_url)
-
-    url_object = construct_f_url(normalized_url)
+    # Parse before decoding so escaped delimiters in userinfo cannot change the host.
+    url_object = construct_f_url(url.strip())
 
     assert url_object is not None, "url_to_uid should be called only with linted urls, but got unparsable url"
+
+    def normalize_component(value: str) -> str:
+        return unicodedata.normalize("NFC", value.lower())
 
     url_object.scheme = None
     url_object.port = None
     url_object.fragment = None
 
-    raw_params = cast(list[tuple[str, str]], url_object.query.params.allitems())  # type: ignore
+    if url_object.host is not None:
+        url_object.host = normalize_component(url_object.host)
 
-    url_object.query.params = omdict(sorted(raw_params))  # type: ignore
+    # Keep userinfo in the UID because private feeds can share a host and path.
+    if url_object.username is not None:
+        url_object.username = normalize_component(url_object.username)
+    if url_object.password is not None:
+        url_object.password = normalize_component(url_object.password)
 
-    # Attention: we must not remove username:password from the url
-    #            because it will create a vector for hacking by accessing private news of other users
+    url_object.path.segments = [normalize_component(segment) for segment in url_object.path.segments if segment]
+    if not url_object.path.segments:
+        url_object.remove(path=True)
 
-    path = str(url_object.path)
+    raw_params = cast(list[tuple[str, str | None]], url_object.query.params.allitems())  # type: ignore
+    params = [
+        (normalize_component(key), normalize_component(value) if value is not None else None)
+        for key, value in raw_params
+    ]
+    params.sort(key=lambda pair: (pair[0], pair[1] or ""))
+    url_object.query.params = omdict(params)  # type: ignore
 
-    while "//" in path:
-        path = path.replace("//", "/")
-
-    if path and path[-1] == "/":
-        path = path[:-1]
-
-    url_object.path = path  # type: ignore
-
-    # unquote again because furl will quote all parts of the url
-    resulted_url = unquote(str(url_object))
+    # Format spaces as pluses only after sorting the decoded query parameters.
+    resulted_url = unquote(str(url_object)).replace(" ", "+")
 
     # furl adds // at the beginning of the url in some cases
     if resulted_url.startswith("//"):
