@@ -5,9 +5,7 @@
     rel="noopener noreferrer"
     :title="kindTitle"
     class="block max-w-full break-words rounded border bg-white px-1 py-1 text-sm font-medium leading-tight text-gray-900 hover:bg-gray-50">
-    <template v-if="title !== null">
-      <span v-html="title" />
-    </template>
+    <span v-if="title">{{ title }}</span>
     <icon
       v-else
       :icon="kindIcon"
@@ -26,13 +24,7 @@
   }>();
 
   const title = computed(() => {
-    const value = utils.purifyTitle({raw: properties.reference.title, default_: ""});
-
-    if (value.length === 0) {
-      return null;
-    }
-
-    return value;
+    return utils.purifyTitle(properties.reference.title);
   });
 
   const kindProperties = computed(() => {

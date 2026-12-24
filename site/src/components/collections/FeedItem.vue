@@ -37,21 +37,15 @@
     :url="null"
     :title="null"
     :loading="false"
-    :text="purifiedDescription"
+    :text="feed.description"
     :references="[]" />
 </template>
 
 <script lang="ts" setup>
-  import {computed, ref} from "vue";
+  import {computed} from "vue";
   import type * as t from "@/logic/types";
-  import * as e from "@/logic/enums";
-  import * as api from "@/logic/api";
   import * as utils from "@/logic/utils";
-  import {computedAsync} from "@vueuse/core";
-  import DOMPurify from "dompurify";
-  import {useEntriesStore} from "@/stores/entries";
   import {useGlobalSettingsStore} from "@/stores/globalSettings";
-  import {useCollectionsStore} from "@/stores/collections";
   import {useFeedsStore} from "@/stores/feeds";
 
   const feedsStore = useFeedsStore();
@@ -65,11 +59,7 @@
   const subscribed = computed(() => properties.feed.id in feedsStore.feeds);
 
   const purifiedTitle = computed(() => {
-    return utils.purifyTitle({raw: properties.feed.title, default_: properties.feed.url});
-  });
-
-  const purifiedDescription = computed(() => {
-    return utils.purifyBody({raw: properties.feed.description, default_: "No description"});
+    return utils.purifyTitle(properties.feed.title);
   });
 </script>
 

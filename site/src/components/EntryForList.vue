@@ -34,8 +34,9 @@
         :href="entry.url"
         target="_blank"
         :class="[{'font-bold': !isRead}, 'flex-grow', 'min-w-fit', 'line-clamp-1', 'pr-4', 'mb-0']"
-        @click="onTitleClick"
-        v-html="purifiedTitle" />
+        @click="onTitleClick">
+        {{ purifiedTitle }}
+      </a>
 
       <entry-tags-list
         class="mt-0 pt-0"
@@ -59,7 +60,7 @@
     :url="entry.url"
     :title="purifiedTitle"
     :loading="entry.body === null"
-    :text="purifiedBody"
+    :text="entry.body"
     :references="references"
     @body-title-clicked="newsLinkOpenedEvent">
     <template #metadata>
@@ -73,14 +74,12 @@
 </template>
 
 <script lang="ts" setup>
-  import {computed, ref, useTemplateRef, onMounted, inject} from "vue";
+  import {computed, useTemplateRef, onMounted, inject} from "vue";
   import type * as t from "@/logic/types";
   import * as events from "@/logic/events";
   import * as e from "@/logic/enums";
   import * as utils from "@/logic/utils";
   import * as asserts from "@/logic/asserts";
-  import {computedAsync} from "@vueuse/core";
-  import DOMPurify from "dompurify";
   import {useEntriesStore} from "@/stores/entries";
 
   const entriesStore = useEntriesStore();
@@ -114,11 +113,7 @@
   });
 
   const purifiedTitle = computed(() => {
-    return utils.purifyTitle({raw: entry.value.title, default_: "No title"});
-  });
-
-  const purifiedBody = computed(() => {
-    return utils.purifyBody({raw: entry.value.body, default_: "No description"});
+    return utils.purifyTitle(entry.value.title) || "No title";
   });
 
   const references = computed(() => {
