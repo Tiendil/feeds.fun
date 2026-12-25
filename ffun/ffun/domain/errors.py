@@ -11,3 +11,7 @@ class UrlIsNotAbsolute(Error):
 
 class ExpectedFUrlError(Error):
     pass
+
+
+class HttpPeerRejected(Error):
+    pass

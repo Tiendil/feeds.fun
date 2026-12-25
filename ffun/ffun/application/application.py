@@ -12,7 +12,7 @@ from ffun.application import errors
 from ffun.application import utils as app_utils
 from ffun.application.settings import settings
 from ffun.core import logging, middlewares, postgresql, sentry
-from ffun.domain.http import set_user_agent
+from ffun.domain import http
 from ffun.domain.urls import initialize_tld_cache
 from ffun.feeds_collections.collections import collections
 
@@ -111,6 +111,8 @@ def create_app() -> fastapi.FastAPI:  # noqa: CCR001
 
     @contextlib.asynccontextmanager
     async def lifespan(app: fastapi.FastAPI) -> AsyncGenerator[None, None]:
+        http.configure(user_agent=app_utils.user_agent(), ip_whitelist=settings.ip_whitelist)
+
         async with contextlib.AsyncExitStack() as stack:
             await stack.enter_async_context(use_postgresql())
 
@@ -128,8 +130,6 @@ def create_app() -> fastapi.FastAPI:  # noqa: CCR001
             await collections.initialize()
 
             initialize_user_settings()
-
-            set_user_agent(app_utils.user_agent())
 
             yield
 
