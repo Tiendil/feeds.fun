@@ -16,3 +16,4 @@
 - ff-725 — Fixed a URL normalization vulnerability that could cause users to subscribe to an attacker's feed even when they entered a legitimate feed URL. Thanks to Wang ([@arwangpopularr](https://github.com/arwangpopularr)) for reporting it.
 - ff-727 — Restricted direct feed discovery and loading to public IP addresses by default to prevent SSRF. Thanks to Bekir Begde ([@BegdeBekir](https://github.com/BegdeBekir)) for reporting it.
 - ff-728 — Changed `ffun benefits apply-subscription` to record the end of the current benefit period as the scheduled end of a new subscription when both `--ends-at` and `--expected-renewal-at` are omitted. Fixed parsing of subscription timestamps with UTC offsets.
+- ff-728 — Updated Settings to show when a subscription’s benefit period ended or when an upcoming period starts.

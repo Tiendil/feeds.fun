@@ -21,12 +21,12 @@
         :id="navigation.settingsSectionIds.subscriptions"
         title="Subscriptions">
         <p
-          v-if="productState === null"
+          v-if="subscriptions === null"
           class="text-sm text-slate-500">
           Loading...
         </p>
 
-        <ui-empty-state v-else-if="productState.subscriptions.length === 0">
+        <ui-empty-state v-else-if="subscriptions.length === 0">
           No current subscriptions. Subscription plans are under development and coming soon.
         </ui-empty-state>
 
@@ -34,7 +34,7 @@
           v-else
           class="m-0 list-none space-y-2 p-0">
           <li
-            v-for="(subscription, index) of productState.subscriptions"
+            v-for="({subscription, badge, dateText}, index) of subscriptions"
             :key="`${subscription.startedAt.toISOString()}-${index}`"
             class="rounded border border-slate-300 bg-white px-3 py-2.5">
             <div class="flex flex-wrap items-center gap-x-3 gap-y-2">
@@ -42,8 +42,8 @@
 
               <span
                 class="inline-block rounded px-2 py-0.5 text-sm font-semibold"
-                :class="subscriptionStatusProperties[subscription.status].class">
-                {{ subscriptionStatusProperties[subscription.status].text }}
+                :class="badge.class">
+                {{ badge.text }}
               </span>
             </div>
 
@@ -69,7 +69,7 @@
               No benefits currently active.
             </p>
 
-            <p class="m-0 mt-1 text-sm text-slate-500">{{ subscriptionNextEvent(subscription) }}</p>
+            <p class="m-0 mt-1 text-sm text-slate-500">{{ dateText }}</p>
           </li>
         </ul>
       </ui-page-section>
@@ -277,13 +277,12 @@
 </template>
 
 <script lang="ts" setup>
-  import {computed, ref, onUnmounted, watch, provide} from "vue";
+  import {computed, provide} from "vue";
   import {computedAsync} from "@vueuse/core";
   import * as api from "@/logic/api";
-  import * as t from "@/logic/types";
   import * as e from "@/logic/enums";
   import * as navigation from "@/logic/navigation";
-  import * as settings from "@/logic/settings";
+  import {subscriptionCards} from "@/logic/subscriptions";
   import {useRouter} from "vue-router";
   import {useGlobalSettingsStore} from "@/stores/globalSettings";
   import {useGlobalState} from "@/stores/globalState";
@@ -295,10 +294,11 @@
 
   globalSettings.mainPanelMode = e.MainPanelMode.Settings;
 
-  const productState = computedAsync(async () => {
+  const subscriptions = computedAsync(async () => {
     globalSettings.dataVersion;
 
-    return await api.getProductState();
+    const state = await api.getProductState();
+    return subscriptionCards(state.subscriptions, new Date());
   }, null);
 
   const tokensCostData = computedAsync(async () => {
@@ -307,29 +307,7 @@
     return await api.getResourceHistory({kind: "tokens_cost"});
   }, null);
 
-  const subscriptionStatusProperties: Record<e.SubscriptionStatus, {text: string; class: string}> = {
-    [e.SubscriptionStatus.Pending]: {text: "Pending", class: "bg-blue-100 text-blue-900"},
-    [e.SubscriptionStatus.Trialing]: {text: "Trialing", class: "bg-blue-100 text-blue-900"},
-    [e.SubscriptionStatus.Active]: {text: "Active", class: "bg-green-100 text-green-900"},
-    [e.SubscriptionStatus.PastDue]: {text: "Past due", class: "bg-yellow-100 text-yellow-900"},
-    [e.SubscriptionStatus.Paused]: {text: "Paused", class: "bg-yellow-100 text-yellow-900"},
-    [e.SubscriptionStatus.Ended]: {text: "Ended", class: "bg-slate-200 text-slate-700"}
-  };
-
-  const subscriptionDateFormatter = new Intl.DateTimeFormat("en-US", {dateStyle: "medium"});
   const subscriptionBenefitNumberFormatter = new Intl.NumberFormat("en-US");
-
-  function subscriptionNextEvent(subscription: t.ProductStateSubscription): string {
-    if (subscription.endsAt !== null) {
-      return `Ends ${subscriptionDateFormatter.format(subscription.endsAt)}`;
-    }
-
-    if (subscription.expectedRenewalAt !== null) {
-      return `Renews ${subscriptionDateFormatter.format(subscription.expectedRenewalAt)}`;
-    }
-
-    return `Current period ends ${subscriptionDateFormatter.format(subscription.periodEndsAt)}`;
-  }
 
   const userId = computed(() => {
     return globalState.userId == null ? "—" : globalState.userId;
