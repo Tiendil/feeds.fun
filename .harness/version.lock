@@ -247,7 +247,7 @@
     "specs/backend/roles/settings.md": "ea42d30e73d418f22027b428b272505ede36ce3448a5f887e75e87324c79e733",
     "specs/backend/roles/tests.md": "44a2ce853b9ecb65b726e93015c72171f4c57d816a25a8584bcf7a49c9dfaff4",
     "specs/behavior/cli.md": "c535113c1df8c007529906dccc0c3fd7d9224c391bb1cb4ee62099b4a521c57d",
-    "specs/behavior/cli/benefits.md": "f0076ff4e3d2ea38bea0d55135af7dd5de0f90a3ca3cc9e09513b020b99f65ee",
+    "specs/behavior/cli/benefits.md": "935f7afd950ee50c94e488cdb270e7512983cdfbfe4114572c2b381eb8cf70eb",
     "specs/behavior/cli/entitlements.md": "326e6219a31171f2391e762500535ef24376322e8285423a8aa6210fea2ea672",
     "specs/behavior/cli/subscriptions.md": "33f966b50c74231c3b04069dc10d533da3fd76bbfa5969a98adba5ad9c691bc0",
     "specs/behavior/ui_click_tracking.md": "a22a9185243da6175e48c92e421c81799ddddc4a26e2f09c55ce80a0578d02e5",
