@@ -567,7 +567,7 @@ class TestDiscoverExtractFeedsForPlugins:
                 ["example.com", "www.example.com"],
                 ["https://feeds.example.com/rss", "https://feeds.example.com/atom"],
             ),
-            FakeIntegration("reddit.com", ["https://reddit.com/r/feedsfun/.rss"]),
+            FakeIntegration("example.org", ["https://example.org/rss"]),
             FakeIntegration(
                 "news.ycombinator.com",
                 ["https://news.ycombinator.com/rss"],
@@ -614,12 +614,12 @@ class TestDiscoverExtractFeedsForPlugins:
                 },
             ),
             (
-                "https://www.reddit.com/r/feedsfun/",
-                {AbsoluteUrl("https://reddit.com/r/feedsfun/.rss")},
+                "https://www.example.org/post",
+                {AbsoluteUrl("https://example.org/rss")},
             ),
             (
-                "https://old.reddit.com/r/feedsfun/",
-                {AbsoluteUrl("https://reddit.com/r/feedsfun/.rss")},
+                "https://news.ycombinator.com/",
+                {AbsoluteUrl("https://news.ycombinator.com/rss")},
             ),
         ],
     )

@@ -337,10 +337,7 @@ async def _discover_extract_feeds_for_plugins(context: Context) -> DiscoverResul
 #       - internal feed data (news list) may be slightly outdated (not containing the latest news)
 _discoverers: list[Discoverer] = [
     _discover_adjust_url,
-    # We MUST process plugins before loading url because:
-    # - because some sites (like Reddit) blocks access to the non-rss urls for bots
-    # - also, most URLs plugins will construct without making requests to the page
-    #   => it is a kind of short-circuit
+    # Try plugin candidates first. Some plugins can find feeds without loading the page.
     _discover_extract_feeds_for_plugins,
     _discover_check_candidate_links,
     _discover_load_url,

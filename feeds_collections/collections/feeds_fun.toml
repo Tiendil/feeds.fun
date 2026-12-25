@@ -9,8 +9,3 @@ show_on_main = false
   url = "https://feeds.fun/blog/en/feeds/atom"
   title = "Feeds Fun Blog"
   description = "News and documentation of the Feeds Fun project"
-
-[[feeds]]
-  url = "https://www.reddit.com/r/feedsfun/.rss"
-  title = "Feeds Fun Subreddit"
-  description = "News, community discussions and feedback for the Feeds Fun project"

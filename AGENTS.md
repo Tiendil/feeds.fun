@@ -674,7 +674,7 @@ Terms defined in this section are stable project vocabulary. Project artifacts M
 - `tag` - semantic label assigned to an entry.
 - `rule` - user-defined score expression based on tags.
 - `collection` - curated feed collection configuration.
-- `integration` - external source-specific behavior, such as YouTube or Reddit support.
+- `integration` - external source-specific behavior, such as YouTube or GitHub support.
 - `benefit parameter` - one named normalized whole-number value accepted by a benefit package template at materialization time.
 - `benefit package template` - the locally controlled definition from which one configured product benefit can be materialized.
 - `benefit package` - one concrete set of entitlement guarantees produced by materializing a benefit package template with normalized benefit parameters.
