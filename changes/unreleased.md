@@ -19,3 +19,4 @@
 - ff-728 — Changed `ffun benefits apply-subscription` to record the end of the current benefit period as the scheduled end of a new subscription when both `--ends-at` and `--expected-renewal-at` are omitted. Fixed parsing of subscription timestamps with UTC offsets.
 - ff-728 — Updated Settings to show when a subscription’s benefit period ended or when an upcoming period starts.
 - ff-716 — Removed the Reddit integration, because Reddit stopped supporting RSS feeds.
+- ff-720 — Updated the news filtering screenshots on the main page and in the GitHub and Docker Hub READMEs.
