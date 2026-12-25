@@ -78,6 +78,9 @@ Parameters:
 - `--actor-id TEXT` — optional administrator audit identifier.
 
 Subscription status names MUST be the normalized names defined by the subscriptions module.
+The command MUST accept ISO 8601 timestamps with a UTC offset, with or without fractional seconds, as emitted by [`ffun subscriptions list --json`](subscriptions.md#ffun-subscriptions-list).
+It MUST reject timestamps without a UTC offset.
+An explicit `--ends-at` MUST set the subscription end even when `--expected-renewal-at` is also supplied.
 
 When `--subscription-id` is supplied, the following options MUST also be supplied:
 
@@ -88,8 +91,7 @@ When `--subscription-id` is supplied, the following options MUST also be supplie
 - `--period-ends-at`.
 - `--provider-updated-at`.
 
-This requirement prevents the command from synthesizing lifecycle state for an existing subscription.
-The optional expected-renewal and end timestamps MAY remain absent.
+For an existing subscription, the command MUST leave each omitted optional timestamp absent from the submitted snapshot.
 
 When `--subscription-id` is omitted, absent snapshot options MUST use these creation defaults:
 
@@ -97,7 +99,9 @@ When `--subscription-id` is omitted, absent snapshot options MUST use these crea
 - provider status is the selected normalized status name.
 - subscription start, period start, and provider update are the captured operation time.
 - period end is 31 days after the captured operation time.
-- expected renewal and subscription end are absent.
+- expected renewal is absent.
+- the subscription end matches the supplied or default period end if `--expected-renewal-at` is omitted.
+- the subscription end is absent if `--expected-renewal-at` is supplied.
 
 ### `ffun benefits refresh-subscriptions`
 

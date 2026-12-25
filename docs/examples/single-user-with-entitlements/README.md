@@ -32,7 +32,7 @@ Open `http://localhost/`, go to the settings page, and copy the user id from the
 
 ## Grant a benefit
 
-To grant the renewable package as a subscription for its default 31-day period:
+The following command grants `monthly-reader` for 31 days. By default, the subscription ends when that period ends.
 
 ```shell
 docker compose exec backend-api ffun benefits apply-subscription \

@@ -8,6 +8,7 @@ from typing import cast
 import pytest
 import typer
 from pytest_mock import MockerFixture
+from typer.testing import CliRunner
 
 from ffun.audit.entities import AuditEntityKind
 from ffun.benefits.entities import (
@@ -340,25 +341,13 @@ class TestApplySubscription:
         mocker.patch.object(benefits.uuid, "uuid4", return_value=source_transaction_id)
         mocker.patch.object(benefits, "run_apply_subscription", side_effect=run_apply_subscription)
 
-        await asyncio.to_thread(
-            benefits.apply_subscription,
-            user_id=user_id,
-            benefit_id="supporter",
-            status=None,
-            provider_status=None,
-            started_at=None,
-            period_starts_at=None,
-            period_ends_at=None,
-            provider_updated_at=None,
-            source_transaction_id=None,
-            actor_id=str(benefits.DEFAULT_ADMIN_ACTOR_ID),
-            subscription_id=None,
-            expected_renewal_at=None,
-            ends_at=None,
-        )
+        arguments = ["apply-subscription", "--user-id", str(user_id), "--benefit-id", "supporter"]
+        result = await asyncio.to_thread(lambda: CliRunner().invoke(benefits.cli_app, arguments))
 
+        assert result.exit_code == 0, result.output
         assert len(received) == 1
         snapshot, transaction, actor_id = received[0]
+        period_end = operation_time + datetime.timedelta(days=31)
         assert snapshot == make_subscription_snapshot(
             user_id=UserId(user_id),
             benefit_id=BenefitId("supporter"),
@@ -366,9 +355,9 @@ class TestApplySubscription:
             provider_status=ProviderStatus("active"),
             started_at=operation_time,
             period_starts_at=operation_time,
-            period_ends_at=operation_time + benefits.DEFAULT_SUBSCRIPTION_PERIOD,
+            period_ends_at=period_end,
             expected_renewal_at=None,
-            ends_at=None,
+            ends_at=period_end,
             provider_updated_at=operation_time,
         )
         assert transaction == make_transaction_command(
@@ -380,10 +369,22 @@ class TestApplySubscription:
         assert actor_id == benefits.DEFAULT_ADMIN_ACTOR_ID
 
     @pytest.mark.asyncio
-    @pytest.mark.parametrize("selected_subscription_id", [None, uuid.uuid4()])
+    @pytest.mark.parametrize(
+        ("selected_subscription_id", "options", "expected_end_days"),
+        [
+            pytest.param(None, {}, 29, id="new-explicit-period"),
+            pytest.param(None, {"--ends-at": 60}, 60, id="new-explicit-end"),
+            pytest.param(None, {"--expected-renewal-at": 29}, None, id="new-expected-renewal"),
+            pytest.param(None, {"--ends-at": 60, "--expected-renewal-at": 29}, 60, id="new-both-dates"),
+            pytest.param(uuid.uuid4(), {"--expected-renewal-at": 29}, None, id="update-expected-renewal"),
+            pytest.param(uuid.uuid4(), {}, None, id="update-no-end"),
+        ],
+    )
     async def test_builds_and_runs_normalized_command(
         self,
         selected_subscription_id: uuid.UUID | None,
+        options: dict[str, int],
+        expected_end_days: int | None,
         mocker: MockerFixture,
     ) -> None:
         received: list[
@@ -402,28 +403,45 @@ class TestApplySubscription:
             received.append((snapshot, transaction, actor_id))
 
         mocker.patch.object(benefits, "run_apply_subscription", side_effect=run_apply_subscription)
-        now = datetime.datetime.now(tz=datetime.UTC)
+        now = datetime.datetime.now(tz=datetime.UTC).replace(microsecond=123456)
         mocker.patch.object(benefits.core_utils, "now", return_value=now)
         user_id = uuid.uuid4()
         source_transaction_id = uuid.uuid4()
 
-        await asyncio.to_thread(
-            benefits.apply_subscription,
-            user_id=user_id,
-            benefit_id="supporter",
-            status="active",
-            provider_status="active-at-provider",
-            started_at=now - datetime.timedelta(days=30),
-            period_starts_at=now - datetime.timedelta(days=1),
-            period_ends_at=now + datetime.timedelta(days=29),
-            provider_updated_at=now,
-            source_transaction_id=source_transaction_id,
-            actor_id="administrator@example.com",
-            subscription_id=selected_subscription_id,
-            expected_renewal_at=now + datetime.timedelta(days=29),
-            ends_at=None,
-        )
+        started_at = now.replace(microsecond=0) - datetime.timedelta(days=30)
+        period_start = now - datetime.timedelta(days=1)
+        period_end = now + datetime.timedelta(days=29)
+        arguments = [
+            "apply-subscription",
+            "--user-id",
+            str(user_id),
+            "--benefit-id",
+            "supporter",
+            "--status",
+            "active",
+            "--provider-status",
+            "active-at-provider",
+            "--started-at",
+            started_at.isoformat(),
+            "--period-starts-at",
+            period_start.isoformat(),
+            "--period-ends-at",
+            period_end.isoformat(),
+            "--provider-updated-at",
+            now.isoformat(),
+            "--source-transaction-id",
+            str(source_transaction_id),
+            "--actor-id",
+            "administrator@example.com",
+        ]
+        if selected_subscription_id is not None:
+            arguments.extend(["--subscription-id", str(selected_subscription_id)])
+        for option, days in options.items():
+            arguments.extend([option, (now + datetime.timedelta(days=days)).isoformat()])
 
+        result = await asyncio.to_thread(lambda: CliRunner().invoke(benefits.cli_app, arguments))
+
+        assert result.exit_code == 0, result.output
         assert len(received) == 1
         snapshot, transaction, actor_id = received[0]
         assert snapshot == make_subscription_snapshot(
@@ -431,10 +449,11 @@ class TestApplySubscription:
             benefit_id=BenefitId("supporter"),
             status=SubscriptionStatusId.active,
             provider_status="active-at-provider",
-            started_at=now - datetime.timedelta(days=30),
-            period_starts_at=now - datetime.timedelta(days=1),
-            period_ends_at=now + datetime.timedelta(days=29),
-            expected_renewal_at=now + datetime.timedelta(days=29),
+            started_at=started_at,
+            period_starts_at=period_start,
+            period_ends_at=period_end,
+            expected_renewal_at=period_end if "--expected-renewal-at" in options else None,
+            ends_at=now + datetime.timedelta(days=expected_end_days) if expected_end_days is not None else None,
             provider_updated_at=now,
         )
         assert transaction == make_transaction_command(
@@ -448,6 +467,25 @@ class TestApplySubscription:
             effective_at=now,
         )
         assert actor_id == SerializedId("administrator@example.com")
+
+    def test_rejects_end_without_utc_offset(self, mocker: MockerFixture) -> None:
+        apply = mocker.patch.object(benefits, "run_apply_subscription")
+        end = datetime.datetime.now(tz=datetime.UTC) + datetime.timedelta(days=31)
+        result = CliRunner().invoke(
+            benefits.cli_app,
+            [
+                "apply-subscription",
+                "--user-id",
+                str(uuid.uuid4()),
+                "--benefit-id",
+                "supporter",
+                "--ends-at",
+                end.replace(tzinfo=None).isoformat(),
+            ],
+        )
+
+        assert result.exit_code == 2, result.output
+        apply.assert_not_called()
 
     def test_rejects_invalid_snapshot(self) -> None:
         now = datetime.datetime.now(tz=datetime.UTC)
