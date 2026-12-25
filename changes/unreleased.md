@@ -3,6 +3,7 @@
 
 - Run `ffun migrate` before starting the updated backend.
 - If you load feeds from internal IPv4 or IPv6 addresses, you should configure `FFUN_IP_WHITELIST` to allow those addresses. Otherwise, the loader will reject them and the feeds will fail to load.
+- ff-716 — If you explicitly list `ffun.integrations.plugins.reddit:construct` in `FFUN_INTEGRATIONS_INTEGRATIONS`, remove that entry before upgrading.
 
 ### Changes
 
@@ -17,3 +18,4 @@
 - ff-727 — Restricted direct feed discovery and loading to public IP addresses by default to prevent SSRF. Thanks to Bekir Begde ([@BegdeBekir](https://github.com/BegdeBekir)) for reporting it.
 - ff-728 — Changed `ffun benefits apply-subscription` to record the end of the current benefit period as the scheduled end of a new subscription when both `--ends-at` and `--expected-renewal-at` are omitted. Fixed parsing of subscription timestamps with UTC offsets.
 - ff-728 — Updated Settings to show when a subscription’s benefit period ended or when an upcoming period starts.
+- ff-716 — Removed the Reddit integration, because Reddit stopped supporting RSS feeds.

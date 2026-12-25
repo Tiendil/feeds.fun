@@ -25,11 +25,6 @@ class Settings(BaseSettings):
     integrations: list[Integration] = pydantic.Field(
         default_factory=lambda: [
             Integration(
-                sources=["reddit.com"],
-                plugin="ffun.integrations.plugins.reddit:construct",
-                extras={},
-            ),
-            Integration(
                 sources=["github.com"],
                 plugin="ffun.integrations.plugins.github:construct",
                 extras={},

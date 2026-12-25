@@ -25,7 +25,7 @@ Roadmap: [long-term plans](https://github.com/users/Tiendil/projects/1/views/1?p
 - Filter news: exclude news by tags, show only news with tags.
 - Sort news by score, date, etc.
 - Track news you've read already.
-- Improved support for major feed sources like Reddit, GitHub, YouTube, ArXiv, Hacker News.
+- Improved support for GitHub, YouTube, arXiv, and Hacker News.
 - A lot of other features are comming.
 
 # Motivation
@@ -196,7 +196,7 @@ Currently implemented processors:
 
 ### Configure integrations with new sources
 
-Feeds Fun allows the creation of plugins to improve interaction with specific feed sources, such as YouTube, Reddit, etc. You may find examples of such plugins in the [./ffun/ffun/integrations/plugins](./ffun/ffun/integrations/plugins) directory.
+You can write plugins for specific feed sources. See the [GitHub](./ffun/ffun/integrations/plugins/github.py) and [YouTube](./ffun/ffun/integrations/plugins/youtube.py) plugins for examples.
 
 Plugins can:
 
