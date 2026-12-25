@@ -53,7 +53,7 @@ async def load_decoded_content(
 
 async def load_content_with_proxies(  # noqa: CCR001
     url: AbsoluteUrl,
-    headers: Mapping[str, object] | None = None,
+    headers: Mapping[str, str] | None = None,
 ) -> httpx.Response:
     """Load a URL through the configured proxies, omitting its fragment."""
     url_object = construct_resource_f_url(url)

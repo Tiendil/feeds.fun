@@ -93,19 +93,26 @@ class TestFeed:
         assert external_feed.entriesPerDay == 3
         assert external_feed.entriesLoadedDetails == [0, 1, 2]
 
-    def test_from_internal__with_last_error(self, loaded_feed: InternalFeed) -> None:
-        error = FeedError.network_connection_timeout
-        failed_feed = loaded_feed.replace(last_error=error)
-
+    @pytest.mark.parametrize(
+        ("error", "expected"),
+        [
+            (None, None),
+            (FeedError.network_connection_timeout, "network_connection_timeout"),
+            (FeedError.network_peer_rejected, "network_all_connection_attempts_failed"),
+        ],
+    )
+    def test_from_internal__maps_last_error(
+        self, loaded_feed: InternalFeed, error: FeedError | None, expected: str | None
+    ) -> None:
         external_feed = Feed.from_internal(
-            failed_feed,
+            loaded_feed.replace(last_error=error),
             linked_at=None,
             collection_ids=[],
             young=True,
             entries_per_day=0,
         )
 
-        assert external_feed.lastError == error.name
+        assert external_feed.lastError == expected
 
 
 class TestEntry:

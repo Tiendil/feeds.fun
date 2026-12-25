@@ -89,7 +89,7 @@ class Client:
         }
 
         with self._handle_network_errors():
-            async with http.client(headers=headers, timeout=timeout) as client:
+            async with http.trusted_client(headers=headers, timeout=timeout) as client:
                 response = await client.post(url, json=http_request)
 
         self._handle_response_status_errors(response)
@@ -127,7 +127,7 @@ class Client:
         url = f"{self.entry_point}/models?key={self._api_key}"
 
         with self._handle_network_errors():
-            async with http.client(headers=headers, timeout=timeout) as client:
+            async with http.trusted_client(headers=headers, timeout=timeout) as client:
                 response = await client.get(url)
 
         self._handle_response_status_errors(response)

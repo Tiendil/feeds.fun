@@ -4,6 +4,7 @@ from contextlib import nullcontext
 from types import SimpleNamespace
 from unittest.mock import Mock
 
+import httpcore
 import httpx
 import pytest
 from pytest_mock import MockerFixture
@@ -19,6 +20,8 @@ from ffun.core.tests.helpers import (
 )
 from ffun.core.tests.helpers import capture_logs as capture_context_logs
 from ffun.domain.entities import AbsoluteUrl, FeedUrl, SourceUid, UrlUid
+from ffun.domain.errors import HttpPeerRejected
+from ffun.domain.tests.make import FeedStream
 from ffun.domain.urls import str_to_absolute_url, str_to_resource_url
 from ffun.feeds.entities import FeedError
 from ffun.library.entities import Reference, ReferenceKind
@@ -121,37 +124,96 @@ class TestGetProxyStates:
 
 class TestCheckProxy:
     @pytest.mark.asyncio
-    async def test_success(self) -> None:
-        proxy = Proxy(name=uuid.uuid4().hex, url=None)
-        url = "https://www.google.com"
+    @pytest.mark.parametrize(("status", "available"), [(200, True), (503, False)])
+    async def test_checks_head_status(self, mocker: MockerFixture, status: int, available: bool) -> None:
+        stream = FeedStream(("1.1.1.1", 80), f"HTTP/1.1 {status} Status\r\n\r\n".encode())
+        mocker.patch.object(httpcore.AnyIOBackend, "connect_tcp", return_value=stream)
 
-        assert await check_proxy(proxy, url)
+        assert await check_proxy(Proxy(name="direct"), "http://news.example/anchor") == available
+        assert stream.sent.startswith(b"HEAD /anchor HTTP/1.1\r\n")
 
     @pytest.mark.asyncio
-    async def test_error(self) -> None:
-        proxy = Proxy(name=uuid.uuid4().hex, url=None)
-        url = "localhost:1"
+    async def test_rejects_private_anchor(self, mocker: MockerFixture) -> None:
+        stream = FeedStream(("10.1.1.2", 80))
+        mocker.patch.object(httpcore.AnyIOBackend, "connect_tcp", return_value=stream)
 
-        assert not await check_proxy(proxy, url)
+        assert not await check_proxy(Proxy(name="direct"), "http://news.example/anchor")
+        assert not stream.sent
 
 
 class TestIsProxyAvailable:
     @pytest.mark.asyncio
-    async def test_success(self) -> None:
-        proxy = Proxy(name=uuid.uuid4().hex, url=None)
-        anchors = ["https://www.google.com", "https://www.amazon.com"]
+    @pytest.mark.parametrize(("second_peer", "available"), [("1.1.1.1", True), ("10.1.1.2", False)])
+    async def test_any_available_anchor(self, mocker: MockerFixture, second_peer: str, available: bool) -> None:
+        streams: list[FeedStream] = [
+            FeedStream(("10.1.1.1", 80)),
+            FeedStream((second_peer, 80), b"HTTP/1.1 200 OK\r\n\r\n"),
+        ]
+        mocker.patch.object(httpcore.AnyIOBackend, "connect_tcp", side_effect=streams)
+        anchors = ["http://first.example/", "http://second.example/"]
 
-        assert await is_proxy_available(proxy, anchors)
-
-    @pytest.mark.asyncio
-    async def test_error(self) -> None:
-        proxy = Proxy(name=uuid.uuid4().hex, url=None)
-        anchors = ["localhost:1", "localhost:2"]
-
-        assert not await is_proxy_available(proxy, anchors)
+        assert await is_proxy_available(Proxy(name="direct"), anchors) == available
 
 
 class TestLoadContent:
+    @pytest.mark.asyncio
+    async def test_passes_feed_headers_and_proxy(self, mocker: MockerFixture) -> None:
+        stream = FeedStream(("10.1.1.2", 80))
+        mocker.patch.object(httpcore.AnyIOBackend, "connect_tcp", return_value=stream)
+
+        response = await load_content(
+            str_to_absolute_url("http://news.example/feed"),
+            Proxy(name="proxy", url="http://proxy.example"),
+            headers={"Accept": "application/rss+xml"},
+        )
+
+        assert response.content == b"feed"
+        assert stream.sent.startswith(b"GET http://news.example/feed HTTP/1.1\r\n")
+        assert response.request.headers["Accept"] == "application/rss+xml"
+
+    @pytest.mark.asyncio
+    async def test_translates_rejected_redirect_peer(self, mocker: MockerFixture) -> None:
+        first = FeedStream(
+            ("1.1.1.1", 80),
+            b"HTTP/1.1 302 Found\r\nLocation: http://other.example/feed\r\nContent-Length: 0\r\n\r\n",
+        )
+        second = FeedStream(("10.1.1.2", 80))
+        streams: list[FeedStream] = [first, second]
+        mocker.patch.object(httpcore.AnyIOBackend, "connect_tcp", side_effect=streams)
+        close = mocker.spy(second, "aclose")
+
+        with pytest.raises(errors.LoadError) as error:
+            await load_content(str_to_absolute_url("http://news.example/feed"), Proxy(name="direct"))
+
+        assert isinstance(error.value.__cause__, HttpPeerRejected)
+        assert error.value.feed_error_code == FeedError.network_peer_rejected
+        close.assert_called_once()
+        assert not second.sent
+
+    @pytest.mark.asyncio
+    async def test_direct_connection_timeout(self, mocker: MockerFixture) -> None:
+        mocker.patch.object(httpcore.AnyIOBackend, "connect_tcp", side_effect=httpcore.ConnectTimeout())
+
+        with pytest.raises(errors.LoadError) as error:
+            await load_content(str_to_absolute_url("https://news.example/feed"), Proxy(name="direct"))
+
+        assert error.value.feed_error_code == FeedError.network_connection_timeout
+
+    @pytest.mark.asyncio
+    async def test_direct_read_error_during_response_body(self, mocker: MockerFixture) -> None:
+        stream = FeedStream(("1.1.1.1", 80))
+        reads: list[bytes | httpcore.ReadError] = [
+            b"HTTP/1.1 200 OK\r\nContent-Length: 4\r\n\r\nfe",
+            httpcore.ReadError(),
+        ]
+        mocker.patch.object(stream, "read", side_effect=reads)
+        mocker.patch.object(httpcore.AnyIOBackend, "connect_tcp", return_value=stream)
+
+        with pytest.raises(errors.LoadError) as error:
+            await load_content(str_to_absolute_url("http://news.example/feed"), Proxy(name="direct"))
+
+        assert isinstance(error.value.__cause__, httpx.ReadError)
+        assert error.value.feed_error_code == FeedError.network_read_error
 
     @pytest.mark.asyncio
     async def test_expected_error(self, respx_mock: MockRouter) -> None:

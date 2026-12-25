@@ -44,7 +44,7 @@ class Plugin(PluginBase):
 
         headers = {"Content-Type": "application/x-www-form-urlencoded"}
 
-        async with http.client() as client:
+        async with http.trusted_client() as client:
             response = await client.post(url, data=data, headers=headers)
 
             if response.status_code != 200:
@@ -65,7 +65,7 @@ class Plugin(PluginBase):
 
         headers = {"Authorization": f"Bearer {access_token}"}
 
-        async with http.client(headers=headers) as client:
+        async with http.trusted_client(headers=headers) as client:
 
             if method in ("POST", "PUT", "PATCH"):
                 response = await client.request(method, path, json=data)

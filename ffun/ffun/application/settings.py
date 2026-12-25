@@ -45,6 +45,9 @@ class Settings(BaseSettings):
     enable_api_root: bool = False
     enable_sentry: bool = False
 
+    # Allow direct feed requests to these additional IP addresses for all users and ports.
+    ip_whitelist: frozenset[pydantic.IPvAnyAddress] = frozenset()
+
     postgresql: PostgreSQL = PostgreSQL()
     sentry: Sentry = Sentry()
 

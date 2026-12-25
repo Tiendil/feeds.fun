@@ -2,6 +2,7 @@
 ### Migration
 
 - Run `ffun migrate` before starting the updated backend.
+- If you load feeds from internal IPv4 or IPv6 addresses, you should configure `FFUN_IP_WHITELIST` to allow those addresses. Otherwise, the loader will reject them and the feeds will fail to load.
 
 ### Changes
 
@@ -13,3 +14,4 @@
 - [#553](https://github.com/Tiendil/feeds.fun/pull/553) — Fixed OPML export to preserve the caller’s feed order while keeping exported feeds sorted by title.
 - ff-724 — Fixed an XSS vulnerability in Discovery feed previews. Preserved safe formatting in feed descriptions and rendered feed, entry, and reference titles as plain text. Thanks to Wang ([@arwangpopularr](https://github.com/arwangpopularr)) for reporting it.
 - ff-725 — Fixed a URL normalization vulnerability that could cause users to subscribe to an attacker's feed even when they entered a legitimate feed URL. Thanks to Wang ([@arwangpopularr](https://github.com/arwangpopularr)) for reporting it.
+- ff-727 — Restricted direct feed discovery and loading to public IP addresses by default to prevent SSRF. Thanks to Bekir Begde ([@BegdeBekir](https://github.com/BegdeBekir)) for reporting it.

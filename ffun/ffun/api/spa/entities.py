@@ -58,6 +58,12 @@ class MutableMarker(enum.IntEnum):
         return m_entities.Marker(self.value)
 
 
+_FEED_ERROR_OVERRIDES = {
+    # Hide whether a rejected peer accepted the TCP connection.
+    f_entities.FeedError.network_peer_rejected: f_entities.FeedError.network_all_connection_attempts_failed,
+}
+
+
 class Feed(BaseEntity):
     id: FeedId
     title: str | None
@@ -83,6 +89,10 @@ class Feed(BaseEntity):
         entries_per_day: int,
         entries_loaded_details: list[int] | None = None,
     ) -> "Feed":
+        last_error = feed.last_error
+        if last_error is not None:
+            last_error = _FEED_ERROR_OVERRIDES.get(last_error, last_error)
+
         return cls(
             id=feed.id,
             title=feed.title,
@@ -90,7 +100,7 @@ class Feed(BaseEntity):
             url=feed.url,
             siteUrl=feed.site_url,
             state=feed.state.name,
-            lastError=feed.last_error.name if feed.last_error else None,
+            lastError=last_error.name if last_error is not None else None,
             loadedAt=feed.loaded_at,
             linkedAt=linked_at,
             collectionIds=collection_ids,

@@ -16,6 +16,7 @@ from ffun.core import logging, utils
 from ffun.core.postgresql import execute
 from ffun.domain import http
 from ffun.domain.entities import AbsoluteUrl, ResourceUrl, SourceUid
+from ffun.domain.errors import HttpPeerRejected
 from ffun.feeds.entities import FeedError
 from ffun.loader import errors
 from ffun.loader.entities import ProxyState
@@ -28,8 +29,6 @@ logger = logging.get_module_logger()
 
 _load_semaphor = asyncio.Semaphore(settings.max_concurrent_http_requests)
 
-_accept_enconding_header = "br;q=1.0, zstd;q=0.9, gzip;q=0.8, deflate;q=0.7"
-
 _ParseTimes = tuple[datetime.datetime, datetime.datetime, datetime.datetime]
 
 
@@ -37,7 +36,7 @@ async def load_content(  # noqa: CFQ001, CCR001, C901 # pylint: disable=R0912, R
     url: AbsoluteUrl,
     proxy: Proxy,
     semaphore: asyncio.Semaphore = _load_semaphor,
-    headers: Mapping[str, object] | None = None,
+    headers: Mapping[str, str] | None = None,
 ) -> httpx.Response:
     error_code = FeedError.network_unknown
 
@@ -47,8 +46,12 @@ async def load_content(  # noqa: CFQ001, CCR001, C901 # pylint: disable=R0912, R
         log.info("loading_feed")
 
         async with semaphore:
-            async with http.client(proxy=proxy.url, headers=headers) as client:
+            async with http.untrusted_client(proxy=proxy.url, headers=headers) as client:
                 response = await client.get(url, follow_redirects=True)
+
+    except HttpPeerRejected as e:
+        log.warning("feed_peer_rejected")
+        raise errors.LoadError(feed_error_code=FeedError.network_peer_rejected) from e
 
     # This long list of exceptions works as a knowledge base for possible errors
     # Later we may want to:
@@ -466,7 +469,7 @@ async def parse_content(content: str, original_url: ResourceUrl, source: SourceU
 
 async def check_proxy(proxy: Proxy, url: str) -> bool:
     try:
-        async with http.client(proxy=proxy.url) as client:
+        async with http.untrusted_client(proxy=proxy.url) as client:
             response = await client.head(url)
     except Exception as e:
         logger.info("proxy_check_error", proxy=proxy.name, url=url, error=str(e))
