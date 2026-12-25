@@ -3,7 +3,7 @@ import datetime
 import json
 import uuid
 from collections.abc import Coroutine
-from typing import TypeVar
+from typing import Annotated, TypeVar
 
 import pydantic
 import typer
@@ -40,6 +40,15 @@ cli_app = typer.Typer()
 
 DEFAULT_ADMIN_ACTOR_ID = SerializedId("cli-admin")
 DEFAULT_SUBSCRIPTION_PERIOD = datetime.timedelta(days=31)
+
+SubscriptionTimestamp = Annotated[
+    datetime.datetime | None,
+    typer.Option(
+        formats=["%Y-%m-%dT%H:%M:%S%z", "%Y-%m-%dT%H:%M:%S.%f%z"],
+        metavar="TIMESTAMP",
+        show_default=False,
+    ),
+]
 
 ValueT = TypeVar("ValueT")
 
@@ -182,16 +191,28 @@ def apply_subscription(  # noqa: CFQ002
     benefit_id: str = typer.Option(..., "--benefit-id"),
     status: str | None = typer.Option(None, "--status"),
     provider_status: str | None = typer.Option(None, "--provider-status"),
-    started_at: datetime.datetime | None = typer.Option(None, "--started-at"),
-    period_starts_at: datetime.datetime | None = typer.Option(None, "--period-starts-at"),
-    period_ends_at: datetime.datetime | None = typer.Option(None, "--period-ends-at"),
-    provider_updated_at: datetime.datetime | None = typer.Option(None, "--provider-updated-at"),
+    started_at: SubscriptionTimestamp = None,
+    period_starts_at: SubscriptionTimestamp = None,
+    period_ends_at: SubscriptionTimestamp = None,
+    provider_updated_at: SubscriptionTimestamp = None,
     source_transaction_id: uuid.UUID | None = typer.Option(None, "--source-transaction-id"),
     actor_id: str = typer.Option(str(DEFAULT_ADMIN_ACTOR_ID), "--actor-id"),
     subscription_id: uuid.UUID | None = typer.Option(None, "--subscription-id"),
-    expected_renewal_at: datetime.datetime | None = typer.Option(None, "--expected-renewal-at"),
-    ends_at: datetime.datetime | None = typer.Option(None, "--ends-at"),
+    expected_renewal_at: SubscriptionTimestamp = None,
+    ends_at: SubscriptionTimestamp = None,
 ) -> None:
+    """Create or update a subscription.
+
+    New subscriptions end with the benefit period (31 days by default).
+    Set --period-ends-at to change when benefits expire. Set --ends-at to specify a
+    separate subscription end. Supplying --expected-renewal-at without --ends-at leaves
+    the end unset.
+
+    With --subscription-id, supply the full snapshot. Omitting --ends-at or
+    --expected-renewal-at clears the corresponding date.
+
+    Include a UTC offset in each timestamp, for example 2027-01-15T00:00:00+00:00.
+    """
     operation_time = core_utils.now()
 
     try:
@@ -203,6 +224,15 @@ def apply_subscription(  # noqa: CFQ002
                 creation_default="active",
             )
         )
+        period_ends_at = option_or_creation_default(
+            period_ends_at,
+            target_id=subscription_id,
+            option_name="--period-ends-at",
+            creation_default=operation_time + DEFAULT_SUBSCRIPTION_PERIOD,
+        )
+        if subscription_id is None and ends_at is None and expected_renewal_at is None:
+            ends_at = period_ends_at
+
         snapshot = SubscriptionSnapshot(
             user_id=UserId(user_id),
             benefit_id=BenefitId(benefit_id),
@@ -227,12 +257,7 @@ def apply_subscription(  # noqa: CFQ002
                 option_name="--period-starts-at",
                 creation_default=operation_time,
             ),
-            period_ends_at=option_or_creation_default(
-                period_ends_at,
-                target_id=subscription_id,
-                option_name="--period-ends-at",
-                creation_default=operation_time + DEFAULT_SUBSCRIPTION_PERIOD,
-            ),
+            period_ends_at=period_ends_at,
             expected_renewal_at=expected_renewal_at,
             ends_at=ends_at,
             provider_updated_at=option_or_creation_default(
