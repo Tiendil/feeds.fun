@@ -69,7 +69,7 @@ agent_instructions = "@/AGENTS.md"
 donna_workflows = "@/workflows/**/*.donna.md | @/.session/donna/**/*.donna.md"
 project_mise = "@/mise.toml | @/.mise/tasks/*.toml"
 harness_inputs = '''
-  @/.harness/config.toml | @/.harness/agents.md.d/AGENTS.md.tera
+  @/.harness/config.toml | @/.harness/agents.md.d/**/*.md
   | project_mise | glob("@/.vendor/shared-harness/catalog/mise/tasks.toml")
 '''
 

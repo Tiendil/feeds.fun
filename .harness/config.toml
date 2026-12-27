@@ -50,7 +50,6 @@ enabled_mcp_servers = ["playwright"]
 [agents_md]
 root = ".harness/agents.md.d"
 shared = [
-  "AGENTS.md.tera",
   "intro.md",
   "primary.md",
   "subagents.md",
@@ -79,6 +78,7 @@ shared = [
   "cli_tools/ast-grep.md",
   "cli_tools/rg.md",
   "cli_tools/difftastic.md",
+  "embedded_specs.md",
 ]
 
 embedded_specs = [
@@ -128,6 +128,7 @@ fragments = [
   ".harness/agents.md.d/cli_tools/difftastic.md",
   ".harness/agents.md.d/cli_tools/taskwarrior.md",
   ".harness/agents.md.d/cli_tools/inconsistency-check.md",
+  ".harness/agents.md.d/embedded_specs.md",
 ]
 
 [workers]
