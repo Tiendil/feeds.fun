@@ -1,11 +1,11 @@
 ["package:build:backend"]
 description = "Build the backend distribution for release"
-dir = "{{ vars.harness_project_root }}/ffun"
+dir = "ffun"
 run = "poetry build"
 
 ["package:publish:frontend"]
 description = "Publish the frontend distribution to npm"
-dir = "{{ vars.harness_project_root }}/site"
+dir = "site"
 run = "npm publish"
 
 ["release:prepare"]

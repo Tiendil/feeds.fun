@@ -1,9 +1,21 @@
 [vars]
 harness_project_root = "{{ config_root | canonicalize }}"
+harness_repo_root = "{{ vars.harness_project_root }}/.vendor/shared-harness"
 
 [bootstrap.repos.".vendor/shared-harness"]
 url = '{{ read_toml(path=".harness/config.toml")["repository"]["url"] }}'
 ref = '{{ read_toml(path=".harness/config.toml")["repository"]["ref"] }}'
 
 [task_config]
-includes = [".mise/tasks/*.toml"]
+includes = [
+  ".vendor/shared-harness/catalog/mise/tasks.toml",
+  ".mise/tasks/*.toml",
+]
+
+[dotfiles."AGENTS.md"]
+source = ".harness/agents.md.d/AGENTS.md.tera"
+mode = "template"
+permissions = "0644"
+variants = [
+  { default = true, target = "{{ cwd }}/AGENTS.md" },
+]

@@ -67,6 +67,11 @@ test_specs = '''
 
 agent_instructions = "@/AGENTS.md"
 donna_workflows = "@/workflows/**/*.donna.md | @/.session/donna/**/*.donna.md"
+project_mise = "@/mise.toml | @/.mise/tasks/*.toml"
+harness_inputs = '''
+  @/.harness/config.toml | @/.harness/agents.md.d/AGENTS.md.tera
+  | project_mise | glob("@/.vendor/shared-harness/catalog/mise/tasks.toml")
+'''
 
 backend_python = "@/ffun/ffun/**/*.py"
 backend_tests = "@/ffun/ffun/**/tests/**/*.py"
@@ -103,7 +108,7 @@ project_typescript = "frontend_typescript | @/site/*.ts"
 project_code = '''
   @/ffun/**/*.py | python_utilities | @/bin/**/*.sh
   | project_typescript | frontend_vue | @/site/*.js
-  | @/mise.toml | @/.mise/tasks/*.toml
+  | project_mise
 '''
 readme = "@/README.md"
 changelog = "@/CHANGELOG.md | @/changes/*.md"
@@ -199,5 +204,5 @@ reverse_id = "generated_from"
 description = "Files generated from this artifact. Regenerate them after changing it."
 reverse_description = "Source files used to generate this artifact. Regenerate it after changing any of them."
 rules = [
-  "donna_workflows => agent_instructions",
+  "donna_workflows | harness_inputs => agent_instructions",
 ]

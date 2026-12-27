@@ -50,6 +50,7 @@ enabled_mcp_servers = ["playwright"]
 [agents_md]
 root = ".harness/agents.md.d"
 shared = [
+  "AGENTS.md.tera",
   "intro.md",
   "primary.md",
   "subagents.md",
